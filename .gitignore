@@ -1,0 +1,15 @@
+# Original plugin archive (preserved locally, not published)
+plugin/Ani-torob-scraper.zip
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# Local environment files
+.env
+.env.local
+*.local.php

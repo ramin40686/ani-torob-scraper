@@ -1,0 +1,70 @@
+/* admin style placeholder */
+
+/* هایلایت سطرهای بروزرسانی‌شده */
+.torob-row-updated {
+    background-color: #d1f0d1 !important;
+    transition: background-color 0.4s ease-in-out;
+}
+
+/* استایل اولیه برای جدول متغیرها */
+#torob_scraper_data table.torob-variations-table {
+  margin-top: 15px;
+  border: 1px solid #ccd0d4;
+  font-size: 14px;
+}
+
+/*  عرض باکس قیمت پیشنهادی و لینک ترب و کف قیمت و کاهش رقابتی     */
+.suggested-price input {
+    width: 100px;
+}
+
+.torob-link {
+    width: 160px;
+}
+.suggested-price input,
+.min-price input,
+.discount-input input {
+  max-width: 100px;
+}
+td.torob-link input[type="url"] {
+  width: 140px; /* یا هر مقدار دلخواه مثلاً 150px یا 200px */
+}
+
+
+#torob_scraper_data table.torob-variations-table th,
+#torob_scraper_data table.torob-variations-table td {
+  text-align: center;
+  padding: 6px 8px;
+}
+
+#torob_scraper_data table.torob-variations-table th {
+  background: #f7f7f7;
+  font-weight: 600;
+}
+
+#torob_scraper_data .button {
+  margin-top: 10px;
+}
+/* هایلایت موفق برای عملیات گروهی */
+.torob-row-success {
+  background-color: #e6ffe6 !important;
+  transition: background-color 0.4s ease-in-out;
+}
+
+/* هایلایت ناموفق برای عملیات گروهی */
+.torob-row-error {
+  background-color: #ffe6e6 !important;
+  transition: background-color 0.4s ease-in-out;
+}
+
+/*  تغییر رنگ ستون اختلاف قیمت    */
+
+.price-diff-green {
+  color: #0c0 !important;
+  font-weight: bold;
+}
+
+.price-diff-red {
+  color: #d00 !important;
+  font-weight: bold;
+}
