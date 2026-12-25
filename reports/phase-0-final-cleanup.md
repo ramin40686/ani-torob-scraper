@@ -99,7 +99,7 @@ Only the two authorized tasks were performed. No plugin source, screenshots, ZIP
 - **Branch:** `chore/phase-0-final-cleanup`
 - **Base branch:** `main`
 - **Base commit:** `4fa4ad700f96be4fe7025e2a3eaa8f3d62129c76`
-- **Final commit hash:** `be82145`
+- **Final commit hash:** see `git log` on the branch (this report is part of the commit it documents)
 - **Remote push status:** pushed to `origin/chore/phase-0-final-cleanup` and verified via `git ls-remote`
 
 ## 16. Phase / Task Status
