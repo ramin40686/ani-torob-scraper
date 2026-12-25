@@ -115,11 +115,10 @@ Do **not** automatically begin another phase or task.
 
 - **Small, verifiable tasks** over large autonomous tasks.
 - **Minimal code changes; no unnecessary refactoring.**
-- **Never modify** WordPress core, Blocksy parent, or Blocksy Companion files.
-- All new code isolated in `blocksy-child`.
-- **Preserve existing child-theme modules** (list in `technical-conventions.md` §2) — do not modify them without explicit approval.
+- **Never modify** WordPress core files.
+- All new code isolated in the plugin directory (`plugin/Ani-torob-scraper/`).
+- **Preserve existing plugin modules** — do not modify them without explicit approval.
 - No new plugins, no JavaScript frameworks, no page builders.
-- **No Blocksy Pro runtime dependency** in the final implementation.
 
 ##  Git Workflow & Repository
 
@@ -165,12 +164,12 @@ Do **not** automatically begin another phase or task.
 
 - Admin UI strings: **English source + Persian translation** .
 - Frontend UI: Persian, RTL.
-- Technical terms (e.g. Renderer, Swatch) may stay English in admin UI (established convention).
+- Technical terms (e.g. Renderer, Scraper) may stay English in admin UI (established convention).
 
 
 ### Designated test fixtures
 
-Two existing Anishop products are the **permanent** plugin development/testing fixtures:
+Two existing store products are the **permanent** plugin development/testing fixtures:
 
 | Role | Product ID | Name | Type | Real variation children |
 |------|-----------|------|------|-------------------------|
@@ -189,7 +188,7 @@ Accumulated test data may remain available throughout the project.
 
 ### Strict isolation boundary
 
-This authorization applies **ONLY** to the designated fixtures and explicitly-created GPA
+This authorization applies **ONLY** to the designated fixtures and explicitly-created
 test fixtures. It does **NOT** authorize Cline to:
 
 - Modify unrelated live products, customer orders, or customer data.

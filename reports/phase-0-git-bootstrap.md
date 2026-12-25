@@ -68,11 +68,30 @@ Message: `chore: establish original plugin baseline`
 
 ## 9. Push Verification
 
+### Initial baseline push
+
 | Check | Result |
 |-------|--------|
 | `git push -u origin main` | Success — new branch created |
-| `git ls-remote origin main` | `ff41cd6d6c2fafe8de074daacdc431e61b66718c refs/heads/main` ✓ |
+| `git ls-remote origin main` (at time of push) | `ff41cd6d6c2fafe8de074daacdc431e61b66718c refs/heads/main` ✓ |
 | `git ls-remote origin refs/tags/v0.1.0-baseline` | `ff41cd6d6c2fafe8de074daacdc431e61b66718c refs/tags/v0.1.0-baseline` ✓ |
+
+### Subsequent report commit
+
+The Phase 0 report itself was committed after the initial push:
+
+| Item | Value |
+|------|-------|
+| Report commit | `4fa4ad700f96be4fe7025e2a3eaa8f3d62129c76` |
+| Report commit message | `docs: add Phase 0 git bootstrap report` |
+| Push | `git push origin main` — success |
+
+### Current remote state
+
+| Item | Value |
+|------|-------|
+| Remote `main` HEAD | `4fa4ad700f96be4fe7025e2a3eaa8f3d62129c76` |
+| Baseline tag `v0.1.0-baseline` target | `ff41cd6d6c2fafe8de074daacdc431e61b66718c` (initial baseline commit) |
 
 ## 10. Tag & Release Status
 
