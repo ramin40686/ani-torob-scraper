@@ -176,7 +176,7 @@ These rules are **mandatory**:
 
 > **Restriction:** This authorization applies **only** to the two product IDs listed above. It does not extend to other products, bulk operations, site-wide operations, or unrelated production changes.
 
-These IDs are documented as historical references from previous project rules. They must be explicitly confirmed by the owner before any testing operation. **Never infer permission to access or modify a production store.**
+These two product IDs have been explicitly confirmed by the owner. Testing and data modification are authorized for product IDs 13143 and 17028 only. No authorization is granted for any other product or for bulk, site-wide, or unrelated production operations. **Never infer permission to access or modify a production store.**
 
 ## Reasoning Policy
 
