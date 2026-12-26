@@ -10,12 +10,21 @@
 | IDE | VS Code | VERIFIED |
 | Git repository | `https://github.com/ramin40686/ani-torob-scraper` | VERIFIED |
 | Workspace path | `/home/ramin/Documents/mypliginsprojects/ani-torob-scraper-project` | VERIFIED |
+| Production admin URL | `https://torobbaza.ir/wp-admin` | VERIFIED (owner-confirmed) |
 | PHP version | NOT VERIFIED | — |
 | WordPress version | NOT VERIFIED | — |
 | WooCommerce version | NOT VERIFIED | — |
 | Active theme | NOT VERIFIED | — |
 | WordPress Studio | Configured, availability NOT verified | — |
-| Running site URL | NOT VERIFIED | — |
+
+## Production Environment
+
+- **Type:** Production (NOT Local, NOT Staging, NOT isolated).
+- **State:** Payment gateway disabled; website operating in a test-like state.
+- **Test fixtures:** Product IDs 13143 and 17028 (owner-confirmed, authorized for testing and data modification).
+- **Authorization boundary:** Testing and modification is restricted to the two specified product IDs only.
+- **Credential security:** No credentials may be stored in project files, `.clinerules`, Memory Bank, reports, source code, Git commits, or GitHub issues.
+- **Precautions:** Do not perform bulk operations, site-wide changes, or configuration modifications without separate explicit authorization.
 
 ## Dependencies
 
@@ -23,9 +32,27 @@
 |------------|------|-----------|----------|
 | WordPress | Core | Yes | All WP functions used |
 | WooCommerce | Plugin | Yes | `wc_get_product()`, product data tabs |
-| Nowsan Currency (mnswmc) | Plugin | For currency features | `post_type='mnswmc'`, `_mnswmc_*` meta |
+| Nowsan Currency (mnswmc) or Nowsan Lite | Plugin | For currency features (alternative) | `post_type='mnswmc'`, `_mnswmc_*` meta |
 | Proxy service(s) | External HTTP | For price fetching | Configurable via option |
 | jQuery | JS library | Yes (admin) | WP admin dependency |
+
+## Currency Integration Contract
+
+**When neither currency plugin is installed:**
+- Toman-priced products must continue working normally.
+- The scraper must not require either currency plugin for Toman functionality.
+- Currency-specific functionality is unavailable.
+
+**When either currency plugin is installed (Nowsan or Nowsan Lite):**
+- Currency-priced products must be supported.
+- Torob Scraper calculates the competitive price and updates the product's foreign-currency price.
+- The active currency plugin is responsible for converting and applying the corresponding Toman price.
+- Torob Scraper must not independently assume responsibility for applying the converted Toman price.
+
+**Notes:**
+- Nowsan and Nowsan Lite are alternative integrations (not simultaneous).
+- Both plugins use identical or similar metadata.
+- Technical compatibility with both plugins remains to be verified during the source-code audit.
 
 ## APIs Used
 
@@ -46,14 +73,14 @@
 - PHP 7.0+ (static-code inference: null coalescing operator `??` observed; no arrow functions or spread operators).
 - No `declare(strict_types=1)` in codebase.
 - WooCommerce: uses stable product API (no beta features).
-- Nowsan: reads `_mnswmc_*` meta keys and `mnswmc` post type.
+- Nowsan/Nowsan Lite: reads `_mnswmc_*` meta keys and `mnswmc` post type.
 - WordPress: uses standard hooks, options API, transients API, cron API.
 
 ## Development & Testing Procedures
 
 - **Static analysis:** Read source code, verify logic, check for errors.
 - **Syntax check:** `php -l <file>` for PHP syntax validation.
-- **Runtime testing:** Requires a running WordPress + WooCommerce site (NOT VERIFIED available).
+- **Runtime testing:** Requires the Production site at `https://torobbaza.ir` (test-like state, payment gateway disabled).
 - **AJAX testing:** Requires browser or WP-CLI with authenticated session.
 - **Cron testing:** Requires WP-Cron to be active (real or simulated).
 - **Do NOT inspect log file contents** as part of code analysis.
