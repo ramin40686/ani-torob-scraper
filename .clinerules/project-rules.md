@@ -137,6 +137,23 @@ Do **not** automatically commit, push, or begin another task.
 - No plugin/theme install/activate/deactivate without explicit task authorization.
 - Never use a database write as a shortcut for a frontend problem.
 
+## Novamira CLI — Production WordPress Rules
+
+Novamira CLI is the preferred integration for remote WordPress operations against the production site. It is **not** a replacement for local source-code analysis or Git-based development.
+
+These rules are **mandatory**:
+
+1. **Verify before use:** Before using Novamira in a new task that depends on live WordPress access, verify connection status with `novamira doctor --json`.
+2. **Discover abilities first:** Discover and inspect the relevant available abilities before using them. Do not invent command syntax.
+3. **Prefer read-only:** Prefer read-only operations for discovery, inspection, and auditing.
+4. **Ability ≠ authorization:** Never assume that the availability of an ability constitutes authorization to execute it.
+5. **Follow documented boundaries:** Follow the specific authorization boundaries documented in the Memory Bank and the current task.
+6. **Explicit authorization required:** Ask for explicit owner authorization before operations outside an already approved scope.
+7. **No bulk or site-wide operations:** Do not execute bulk operations, unrestricted Cron jobs, site-wide synchronization, database-wide changes, or configuration changes without separate authorization.
+8. **No plugin management:** Do not install, deactivate, delete, or update plugins without explicit authorization.
+9. **Credential security:** Do not expose OAuth tokens, credentials, or private authentication files in reports, terminal output, Git, or project documentation.
+10. **No rule bypass:** Do not use Novamira to bypass existing project rules or task-specific restrictions.
+
 ## Data & Content
 
 - **Real data only.** Never fabricate products, prices, stock, variations, or contact info.
@@ -154,8 +171,10 @@ Do **not** automatically commit, push, or begin another task.
 
 | Role | Product ID | Status |
 |------|-----------|--------|
-| Simple fixture | 13143 | **UNVERIFIED — NOT AUTHORIZED FOR TESTING** |
-| Variable fixture | 17028 | **UNVERIFIED — NOT AUTHORIZED FOR TESTING** |
+| Simple fixture | 13143 | OWNER-CONFIRMED — AUTHORIZED FOR TESTING AND DATA MODIFICATION |
+| Variable fixture | 17028 | OWNER-CONFIRMED — AUTHORIZED FOR TESTING AND DATA MODIFICATION |
+
+> **Restriction:** This authorization applies **only** to the two product IDs listed above. It does not extend to other products, bulk operations, site-wide operations, or unrelated production changes.
 
 These IDs are documented as historical references from previous project rules. They must be explicitly confirmed by the owner before any testing operation. **Never infer permission to access or modify a production store.**
 

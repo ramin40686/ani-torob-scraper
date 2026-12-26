@@ -12,10 +12,35 @@
 | Workspace path | `/home/ramin/Documents/mypliginsprojects/ani-torob-scraper-project` | VERIFIED |
 | Production admin URL | `https://torobbaza.ir/wp-admin` | VERIFIED (owner-confirmed) |
 | PHP version | NOT VERIFIED | — |
-| WordPress version | NOT VERIFIED | — |
+| WordPress version | 7.2 | VERIFIED (via Novamira diagnostic, 2026-12-26) |
 | WooCommerce version | NOT VERIFIED | — |
 | Active theme | NOT VERIFIED | — |
 | WordPress Studio | Configured, availability NOT verified | — |
+
+## Novamira CLI — Verified Connection
+
+**Verified:** 2026-12-26 via `novamira doctor --json`
+
+| Item | Value | Type |
+|------|-------|------|
+| Novamira CLI version | 1.5.0 | Verified |
+| Node.js | v24.22.1 | Verified |
+| WordPress | 7.2 | Verified |
+| Novamira WordPress plugin | 2.0.5 | Verified |
+| REST API contract | v1 | Verified |
+| OAuth authentication | Valid at verification time | Runtime (renewable) |
+| REST abilities available | 125 | Runtime (may change) |
+| Agent context skills | 6 | Runtime (may change) |
+| Site management permission | Confirmed | Verified |
+| PKCE + device authorization | Supported | Verified |
+| Credential storage | Owner-only file fallback; storage is not OS-encrypted | Verified (warning) |
+
+**Distinctions:**
+- **Verified facts:** CLI version, Node.js version, WordPress version, plugin version, REST API contract version, PKCE/device auth support, credential storage method.
+- **Runtime information (may change):** Token validity, number of available abilities, loaded skills.
+- **Capabilities requiring discovery:** Individual ability names, parameters, and behavior must be discovered before use. Do not assume ability interfaces.
+
+**Credential storage warning:** The CLI uses an owner-only file fallback for credential storage. Storage is not OS-encrypted. This is a known limitation in headless environments. Do not record the path or contents of the credential file.
 
 ## Production Environment
 
