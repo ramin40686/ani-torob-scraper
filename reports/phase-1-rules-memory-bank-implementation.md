@@ -93,8 +93,8 @@ All 6 files created from proposal §11.1–11.6 with verified content from the c
 - Whether the 3 skills are correctly discovered and invocable — requires a new task session.
 
 ## 12. Risks and Open Questions
-- The `reports/drafts/` directory (containing the proposal) is untracked. It should be committed alongside the implementation or removed after review.
 - Pending decisions P01–P03 in `decisions.md` require owner input.
+- Runtime behavior of the new Rules/Skills and automatic Memory Bank loading is NOT VERIFIED (requires a new task session).
 
 ## 13. Scope Compliance
 Only the 18 authorized files were created/modified. No plugin source code, no unrelated files, no configuration changes outside the authorized scope.
@@ -103,12 +103,14 @@ Only the 18 authorized files were created/modified. No plugin source code, no un
 - **Branch:** `chore/phase-0-final-cleanup`
 - **Base branch:** `main`
 - **Base commit:** `a140995` (HEAD of `chore/phase-0-final-cleanup` before this task)
-- **Working tree status:** 12 modified + 6 new (memory-bank) + 1 new (this report) + 1 untracked (reports/drafts/)
-- **Committed:** Pending (this commit)
-- **Pushed:** Pending
+- **Implementation commit:** `a146767797d4a7ae68c8277a63801285d7d39a68`
+- **Committed:** Yes
+- **Pushed:** Yes — remotely verified via `git ls-remote origin chore/phase-0-final-cleanup`
+- **Merged into `main`:** No — branch remains separate from `main`
+- **Working tree status:** Clean (at time of correction)
 
 ## 15. Task Status
-Complete. Awaiting owner review.
+COMPLETE. Implementation committed, pushed, and remotely verified. Awaiting owner review.
 
 ## 16. Recommended Next Step
 Owner reviews the 18 implemented files and the 3 pending decisions (P01–P03). If approved, merge `chore/phase-0-final-cleanup` into `main`.
