@@ -1,97 +1,95 @@
 ---
 name: git-workflow-and-reporting
-description: Mandatory Git workflow and task-reporting procedure for this project. Use at the start of every task to inspect Git state, create or select the correct branch, handle working-tree changes safely, commit and push with verification, and produce the required end-of-task report.
+description: Mandatory Git workflow and task-reporting procedure for this project. Use at the start of every task to inspect Git state, handle branches safely, and produce the required end-of-task report.
 ---
 
 # Git Workflow & Reporting
 
-Operational procedure for applying the mandatory project rules in `.clinerules/project-rules.md` (§Mandatory Project Execution Rules). **`project-rules.md` is the authoritative source for the mandatory rules.** This skill is the step-by-step "how" for applying them; it does not restate the policy in full.
+Operational procedure for applying the mandatory project rules in `.clinerules/project-rules.md`. **`project-rules.md` is the authoritative source.** This skill is the step-by-step "how."
 
 ## When to use this skill
 
 - At the **start of every task** (before any change).
 - Before creating or selecting a branch.
-- Before committing or pushing.
+- Before committing or pushing (requires explicit owner authorization).
 - When producing an end-of-task report.
-- Whenever a task touches Git state, branches, or reports.
 
 ## 1. Mandatory pre-task Git inspection
 
 Before doing anything, inspect and record:
 
 1. Current branch: `git branch --show-current`
-2. Working tree: `git status` (identify any uncommitted changes)
-3. Local and remote `main` HEAD: run `git fetch origin`, then `git --no-pager log --oneline -1 main` and `git --no-pager log --oneline -1 origin/main`
-4. Relevant previous commits: `git --no-pager log --oneline -15 --all --decorate`
-5. Relevant project decisions: `.clinerules/decisions.md`
-6. Relevant roadmap entries: `docs/PROJECT-ROADMAP.md`
-7. Previous reports related to the task: `reports/`
+2. Working tree: `git status`
+3. Recent commits: `git --no-pager log --oneline -10`
+4. Relevant decisions: `.clinerules/decisions.md`
+5. Previous reports: `reports/` (check for related tasks)
 
-Purpose: prevent duplicate work, unauthorized changes, and conflicts with previous decisions.
+**Report the current branch and working-tree status before proceeding.**
 
-## 2. Branch creation and selection
+## 2. Branch rules
 
 - **Never** work on `main`.
-- Phase work → branch `phase-{N}-{slug}` from `main`.
-- Maintenance / documentation work → branch `chore/{slug}` from `main`.
-- Base every new branch on the latest `main` (after `git fetch origin`).
-- See `references/branch-strategy.md` for the full rules (base selection, isolation, protecting `main`, handling existing branches and uncommitted changes).
+- **Never** switch branches without explicit authorization when the owner has specified a branch.
+- Phase work → `phase-{N}-{slug}` from `main`.
+- Maintenance/docs → `chore/{slug}` from `main`.
+- See `references/branch-strategy.md` for full rules.
 
-## 3. Safe handling of existing working-tree changes
+## 3. Safe handling of working-tree changes
 
-- If `git status` shows uncommitted changes that are **not** part of the assigned task:
+- If `git status` shows uncommitted changes not part of the assigned task:
   - Do **not** discard, overwrite, or silently commit them.
-  - Preserve them (e.g. `git stash push -m "pre-task: <task>"`, or leave them and scope commits to authorized files only).
-  - If a safe separation is not possible, **stop and report the blocker**.
-- Never include unrelated changes in a task commit.
+  - Preserve them (stash or scope commits to authorized files only).
+  - If safe separation is not possible, **stop and report the blocker**.
 
-## 4. Commit preparation
+## 4. Commit preparation (requires explicit owner authorization)
 
+- **Never commit automatically merely because a task is complete.**
 - Review the **complete diff**: `git --no-pager diff` and `git --no-pager diff --staged`.
-- Stage **only** authorized files: `git add <specific files>` (avoid `git add -A` / `git add .`).
-- Check for secrets, credentials, temporary files, generated clutter, and unrelated modifications.
-- Use a descriptive message following the repo convention: `type: description` (types seen: `docs:`, `chore:`).
-- See `references/commit-conventions.md` for the full rules.
+- Stage **only** authorized files: `git add <specific files>`.
+- Check for secrets, credentials, temporary files.
+- Use descriptive message: `type: description`.
+- See `references/commit-conventions.md` for full rules.
 
-## 5. Push and remote verification
+## 5. Push (requires explicit owner authorization)
 
+- **Never push without explicit authorization.**
 - Push the task branch: `git push -u origin <branch>`.
-- **Verify** the remote branch and pushed commit:
-  - `git ls-remote origin <branch>`
-  - `git --no-pager log --oneline -1 origin/<branch>`
+- **Verify**: `git ls-remote origin <branch>`.
 - **Never** claim a successful push without verification.
-- If push fails: record the actual error, preserve local work, do **not** change credentials or Git config to bypass it, do **not** claim it was pushed, and stop to report.
+- If push fails: record the error, preserve local work, stop and report.
 
 ## 6. Report creation
 
 - Create `reports/YYYY-MM-DD-{task-slug}.md` using `references/reporting-template.md`.
-- The report must reflect **actual repository state and verified evidence**, not assumptions.
-- Distinguish Implemented / Tested / Verified / Not tested / Not verified.
-- Include the final commit hash and remote push status.
-- Commit and push the report with the task changes.
+- The report must reflect **actual repository state and verified evidence**.
+- Distinguish: Implemented / Tested / Verified / Not tested / Not verified.
+- **Do NOT include a self-referential commit hash** (the report is part of the commit it describes).
+- Include the branch name and base commit, but not the final commit hash of the commit that contains the report.
 
 ## 7. End-of-task verification
 
-Before finishing, verify (see the task's Final Verification Checklist):
-
-- Correct branch created from `main`.
-- Only authorized files changed; no production code, snapshots, or unrelated files touched.
-- Full diff reviewed; no secrets or credentials.
+- Correct branch (or no branch change if not authorized).
+- Only authorized files changed.
+- Full diff reviewed; no secrets.
 - Report accurate.
-- Changes committed and pushed; remote branch and final commit verified.
-- Working tree clean (except documented pre-existing user changes).
+- Working tree status reported.
 
 ## 8. Mandatory stop conditions
 
 After completing the assigned task:
+1. Report the current Git state (branch, status).
+2. Provide a concise completion summary.
+3. **Stop** and wait for the project owner's next instruction.
 
-1. Finish the report.
-2. Commit and push the authorized changes.
-3. Verify the final Git state.
-4. Provide a concise completion summary.
-5. **Stop** and wait for the project owner's next instruction.
+Do **not** automatically commit, push, merge, or begin another task.
 
-Do **not** automatically begin another phase or task. Do **not** merge into `main` without explicit owner authorization.
+## 9. Rollback and recovery
+
+- **Never** use `git reset --hard` without explicit authorization.
+- **Never** use `git checkout -- <file>` to discard changes without explicit authorization.
+- If a change needs to be reverted: use `git revert <commit>` (creates a new commit) or manually edit the file back.
+- If the working tree is in an unexpected state: **stop and report** before taking any action.
+- **Never** attempt to recover from a bad state by force-pushing or rewriting history.
 
 ## References
 
