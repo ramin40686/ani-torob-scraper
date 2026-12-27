@@ -6,7 +6,7 @@ Torob Scraper is a WooCommerce plugin that:
 1. Fetches the lowest price for a product from Torob.com (a Persian price-comparison site) via a configurable proxy service.
 2. Calculates a suggested selling price based on the Torob price, a competitive discount, and a minimum price floor.
 3. Applies the suggested price to WooCommerce products (simple, variable, or individual variations).
-4. Supports currency-based products via integration with the Nowsan (mnswmc) currency plugin.
+4. Supports currency-based products via integration with the Navasan (mnswmc) currency plugin.
 5. Provides scheduled (cron) automation for periodic price checking and applying.
 6. Offers a WordPress admin dashboard for managing products, scrap lists, cron jobs, and crawler services.
 

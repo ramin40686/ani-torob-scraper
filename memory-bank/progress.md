@@ -46,5 +46,5 @@
 - 2026-11-15: Global rule bank at `/home/ramin/Documents/Cline/Rules/` confirmed working (5 files auto-loaded). **UNVERIFIED** — referenced in existing `project-rules.md` from previous workspace; not supported by this repository's Git history.
 - 2026-12-26: Previous proposal draft had technical inaccuracies (admin-only claim, simplified pricing, unverified fixtures, incorrect PHP version claim). Corrected in this revision.
 - 2026-12-26: Phase 1 implementation completed — 18 files (12 `.clinerules` + 6 `memory-bank`) created/replaced, committed and pushed.
-- 2026-12-26: Owner resolved P01 (test fixtures 13143/17028 authorized for testing and data modification, limited to those two IDs only), P02 (min-prices.php preserved), P03 (Nowsan/Nowsan Lite alternative integrations).
+- 2026-12-26: Owner resolved P01 (test fixtures 13143/17028 authorized for testing and data modification, limited to those two IDs only), P02 (min-prices.php preserved), P03 (Navasan/Navasan Lite alternative integrations).
 - Previous Cline task entered a prolonged repeated-tool-execution loop → loop-prevention rules proposed (D04).

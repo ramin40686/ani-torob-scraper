@@ -48,7 +48,7 @@
 | Log file | File | `admin/torob-scraper-log.txt` |
 | Debug file | File | `admin/torob-scraper-debug.txt` |
 
-## Nowsan (mnswmc) Integration Meta Keys
+## Navasan (mnswmc) Integration Meta Keys
 
 | Meta Key | Purpose |
 |----------|---------|
@@ -56,7 +56,7 @@
 | `_mnswmc_currency_id` | Post ID of the currency (post_type `mnswmc`) |
 | `_mnswmc_currency_value` | Exchange rate (Toman per unit) |
 | `_mnswmc_regular_price` | Price in currency units (2 decimals) |
-| `_mnswmc_dependence_type` | `'simple'` or other (from Nowsan) |
+| `_mnswmc_dependence_type` | `'simple'` or other (from Navasan) |
 
 ## AJAX Conventions
 

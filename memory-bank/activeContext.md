@@ -35,7 +35,7 @@ None. Roadmap integration complete. Stage 2.1 is the next authorized task.
 - D05: No auto-commit or auto-push — APPROVED.
 - P01: Product IDs 13143 and 17028 confirmed and authorized for testing and data modification (these two IDs only) — APPROVED.
 - P02: `includes/min-prices.php` must be preserved — APPROVED.
-- P03: Nowsan/Nowsan Lite are alternative integrations; neither mandatory for Toman-only — APPROVED.
+- P03: Navasan/Navasan Lite are alternative integrations; neither mandatory for Toman-only — APPROVED.
 
 ## Production Environment
 

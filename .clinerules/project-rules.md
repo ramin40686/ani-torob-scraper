@@ -6,7 +6,7 @@
 - **Purpose:** Extract lowest prices from Torob.com for WooCommerce products and auto-update selling prices.
 - **Languages:** Persian (default) and English.
 - **Prefix:** All classes, functions, and options use `torob_scraper_` / `torob-scraper-` prefix.
-- **Compatibility:** Must remain compatible with Nowsan (نوسان) and Nowsan Lite plugins.
+- **Compatibility:** Must remain compatible with Navasan (نوسان) and Navasan Lite plugins.
 
 ## Environment & Constraints
 

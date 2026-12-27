@@ -139,7 +139,7 @@ Else:
 ```
 
 - **Rate source:** `_mnswmc_currency_value` meta on the currency post (ID from `_mnswmc_currency_id`)
-- **Currency posts:** `post_type = 'mnswmc'` (managed by the Nowsan currency plugin)
+- **Currency posts:** `post_type = 'mnswmc'` (managed by the Navasan currency plugin)
 
 #### 2.4.4 Fallback Minimum Price
 
@@ -176,7 +176,7 @@ Default percent: 99 (option: torob_scraper_fallback_min_percent)
 | Dependency | Type | Evidence |
 |------------|------|----------|
 | WooCommerce | Required (product API) | `wc_get_product()`, `woocommerce_product_data_tabs`, etc. |
-| Nowsan Currency (mnswmc) | Required for currency features | `post_type='mnswmc'`, `_mnswmc_*` meta keys |
+| Navasan Currency (mnswmc) | Required for currency features | `post_type='mnswmc'`, `_mnswmc_*` meta keys |
 | Proxy service(s) | Configurable (option `torob_scraper_crawl_services`) | `scraper.php:16` |
 | jQuery | Admin JS dependency | `torob-scraper.php:28,38` |
 
@@ -247,7 +247,7 @@ Default percent: 99 (option: torob_scraper_fallback_min_percent)
 - **Purpose:** Extract lowest prices from Torob.com for WooCommerce products and auto-update selling prices.
 - **Languages:** Persian (default) and English.
 - **Prefix:** All classes, functions, and options use `torob_scraper_` / `torob-scraper-` prefix.
-- **Compatibility:** Must remain compatible with Nowsan (نوسان) and Nowsan Lite plugins.
+- **Compatibility:** Must remain compatible with Navasan (نوسان) and Navasan Lite plugins.
 
 ## Environment & Constraints
 
@@ -487,7 +487,7 @@ Record of important technical and project decisions. Each entry is immutable onc
 |----|----------|---------|
 | P01 | Are product IDs 13143 and 17028 still valid and authorized for testing? | Previous rules listed them but authorization section was empty |
 | P02 | What is the disposition of `includes/min-prices.php`? | Required by `ajax-handler.php:763` but commented out in main plugin file |
-| P03 | Is the Nowsan (mnswmc) currency plugin a hard requirement or optional? | Code assumes it exists for currency features |
+| P03 | Is the Navasan (mnswmc) currency plugin a hard requirement or optional? | Code assumes it exists for currency features |
 ```
 
 ---
@@ -562,7 +562,7 @@ Torob Scraper is a WooCommerce plugin that:
 1. Fetches the lowest price for a product from Torob.com (a Persian price-comparison site) via a configurable proxy service.
 2. Calculates a suggested selling price based on the Torob price, a competitive discount, and a minimum price floor.
 3. Applies the suggested price to WooCommerce products (simple, variable, or individual variations).
-4. Supports currency-based products via integration with the Nowsan (mnswmc) currency plugin.
+4. Supports currency-based products via integration with the Navasan (mnswmc) currency plugin.
 5. Provides scheduled (cron) automation for periodic price checking and applying.
 6. Offers a WordPress admin dashboard for managing products, scrap lists, cron jobs, and crawler services.
 
@@ -646,7 +646,7 @@ Torob Scraper is a WooCommerce plugin that:
 | Log file | File | `admin/torob-scraper-log.txt` |
 | Debug file | File | `admin/torob-scraper-debug.txt` |
 
-## Nowsan (mnswmc) Integration Meta Keys
+## Navasan (mnswmc) Integration Meta Keys
 
 | Meta Key | Purpose |
 |----------|---------|
@@ -654,7 +654,7 @@ Torob Scraper is a WooCommerce plugin that:
 | `_mnswmc_currency_id` | Post ID of the currency (post_type `mnswmc`) |
 | `_mnswmc_currency_value` | Exchange rate (Toman per unit) |
 | `_mnswmc_regular_price` | Price in currency units (2 decimals) |
-| `_mnswmc_dependence_type` | `'simple'` or other (from Nowsan) |
+| `_mnswmc_dependence_type` | `'simple'` or other (from Navasan) |
 
 ## AJAX Conventions
 
@@ -1229,7 +1229,7 @@ Build and maintain the Torob Scraper WordPress plugin that automatically extract
 - Price fetching via configurable proxy service(s).
 - Price calculation with minimum price floor and competitive discount.
 - Support for simple, variable, and standalone variation products.
-- Currency-based product support via Nowsan (mnswmc) integration.
+- Currency-based product support via Navasan (mnswmc) integration.
 - Scheduled automation via WP-Cron (custom intervals).
 - Admin dashboard: products, scrap lists, cron jobs, crawler services, logs.
 - REST API endpoint for price checking.
@@ -1246,7 +1246,7 @@ Build and maintain the Torob Scraper WordPress plugin that automatically extract
 
 ## Constraints
 
-- Must remain compatible with Nowsan and Nowsan Lite plugins.
+- Must remain compatible with Navasan and Navasan Lite plugins.
 - All prices in Toman (integer) internally.
 - Persian RTL admin UI.
 - No JavaScript frameworks (jQuery only).
@@ -1293,7 +1293,7 @@ The store sells products in a competitive Persian e-commerce market. Torob.com a
 | Scrap Lists | Named groups of products for organized management |
 | Cron Jobs | Scheduled automated check/apply with custom intervals |
 | Crawler Services | Configure multiple proxy services with round-robin + failover |
-| Currency Support | Handle currency-based products via Nowsan integration |
+| Currency Support | Handle currency-based products via Navasan integration |
 | Logging | Tab-separated log of all check/apply operations |
 | Debug Mode | Verbose logging for troubleshooting |
 
@@ -1468,7 +1468,7 @@ User/Cron → torob_scraper_apply_prices_for_ids($ids)
 |------------|------|-----------|----------|
 | WordPress | Core | Yes | All WP functions used |
 | WooCommerce | Plugin | Yes | `wc_get_product()`, product data tabs |
-| Nowsan Currency (mnswmc) | Plugin | For currency features | `post_type='mnswmc'`, `_mnswmc_*` meta |
+| Navasan Currency (mnswmc) | Plugin | For currency features | `post_type='mnswmc'`, `_mnswmc_*` meta |
 | Proxy service(s) | External HTTP | For price fetching | Configurable via option |
 | jQuery | JS library | Yes (admin) | WP admin dependency |
 
@@ -1491,7 +1491,7 @@ User/Cron → torob_scraper_apply_prices_for_ids($ids)
 - PHP 7.0+ (static-code inference: null coalescing operator `??` observed; no arrow functions or spread operators).
 - No `declare(strict_types=1)` in codebase.
 - WooCommerce: uses stable product API (no beta features).
-- Nowsan: reads `_mnswmc_*` meta keys and `mnswmc` post type.
+- Navasan: reads `_mnswmc_*` meta keys and `mnswmc` post type.
 - WordPress: uses standard hooks, options API, transients API, cron API.
 
 ## Development & Testing Procedures
@@ -1608,14 +1608,14 @@ User/Cron → torob_scraper_apply_prices_for_ids($ids)
 | O02 | Repository is `https://github.com/ramin40686/ani-torob-scraper` | Existing `project-rules.md` |
 | O03 | Workspace is the repo's working copy | Existing `project-rules.md` |
 | O04 | Languages: Persian (default) and English | Existing `project-rules.md` |
-| O05 | Must remain compatible with Nowsan/Nowsan Lite | Existing `project-rules.md` |
+| O05 | Must remain compatible with Navasan/Navasan Lite | Existing `project-rules.md` |
 
 ### Assumptions
 
 | # | Assumption | Basis | Risk if Wrong |
 |---|-----------|-------|---------------|
 | A01 | The proxy service returns prices in Toman | Code uses `intval()` and stores as Toman elsewhere | Low — would be obvious in testing |
-| A02 | The Nowsan plugin is installed on the target site | Code references `mnswmc` post type and meta | Medium — currency features would fail |
+| A02 | The Navasan plugin is installed on the target site | Code references `mnswmc` post type and meta | Medium — currency features would fail |
 | A03 | The plugin is intended for a single-site installation | No multisite code | Low |
 | A04 | The `updater.php` legacy function is not actively used | Not referenced by cron system | Low — dead code |
 
@@ -1642,7 +1642,7 @@ User/Cron → torob_scraper_apply_prices_for_ids($ids)
 |---|----------|---------|--------|
 | P01 | Are product IDs 13143 and 17028 still valid and authorized for testing? | Previous `project-rules.md` listed them but the "Permanent testing authorization" section was empty (just dashes). Cannot infer permission. | Blocks any testing work on these products. |
 | P02 | What is the disposition of `includes/min-prices.php`? | It's required by `ajax-handler.php:763` (so it IS loaded) but commented out in the main plugin file (`torob-scraper.php:24`). Is this intentional? Should it be uncommented in the main file or the require in ajax-handler removed? | Affects code clarity and maintenance. |
-| P03 | Is the Nowsan (mnswmc) currency plugin a hard requirement or optional? | Code assumes it exists for currency features. If it's not installed, currency-related code paths are inactive but the `$wpdb` queries for `mnswmc` post type would return empty results. | Affects documentation and error handling. |
+| P03 | Is the Navasan (mnswmc) currency plugin a hard requirement or optional? | Code assumes it exists for currency features. If it's not installed, currency-related code paths are inactive but the `$wpdb` queries for `mnswmc` post type would return empty results. | Affects documentation and error handling. |
 | P04 | Should the `wcpm_` prefix be renamed? | The task mentions `wcpm_` rename but no `wcpm_` prefix was found in the current source. The prefix is `torob_scraper_`. Is this a leftover from a previous project? | Clarification only — no action needed if confirmed not applicable. |
 | P05 | Is there a `PROJECT-ROADMAP.md` that defines phases? | `project-rules.md` references it but it was not found in the workspace. | Affects phase discipline rules. |
 | P06 | Should the `docs/` directory be created? | The git-workflow skill references `docs/PROJECT-ROADMAP.md`. No `docs/` directory exists. | Affects documentation structure. |

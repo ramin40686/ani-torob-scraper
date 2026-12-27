@@ -62,7 +62,7 @@ User/Cron → torob_scraper_apply_prices_for_ids($ids)
 |---------------|-------|-------|
 | Toman price calculation | Torob Scraper | Calculates suggested price in Toman (integer) |
 | Foreign-currency price update | Torob Scraper | Updates `_mnswmc_regular_price` for currency-based products |
-| Toman price conversion (currency products) | Active currency plugin (Nowsan or Nowsan Lite) | Converts and applies the corresponding Toman price |
+| Toman price conversion (currency products) | Active currency plugin (Navasan or Navasan Lite) | Converts and applies the corresponding Toman price |
 | Toman price update (Toman-only products) | Torob Scraper | Directly updates `regular_price` via WooCommerce API |
 
 **Important:** Torob Scraper does NOT independently apply the converted Toman price for currency-based products. The active currency plugin is responsible for that conversion. This separation of responsibilities is the required integration contract (P03).

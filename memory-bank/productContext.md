@@ -25,7 +25,7 @@ The store sells products in a competitive Persian e-commerce market. Torob.com a
 | Scrap Lists | Named groups of products for organized management |
 | Cron Jobs | Scheduled automated check/apply with custom intervals |
 | Crawler Services | Configure multiple proxy services with round-robin + failover |
-| Currency Support | Handle currency-based products via Nowsan integration |
+| Currency Support | Handle currency-based products via Navasan integration |
 | Logging | Tab-separated log of all check/apply operations |
 | Debug Mode | Verbose logging for troubleshooting |
 

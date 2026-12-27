@@ -49,7 +49,7 @@ The main objectives are:
 2. Review WordPress and WooCommerce API usage.
 3. Identify security vulnerabilities and missing access controls.
 4. Verify pricing calculations and product-type handling.
-5. Verify Nowsan and Nowsan Lite integration behavior.
+5. Verify Navasan and Navasan Lite integration behavior.
 6. Review hooks, AJAX, REST API, and WP-Cron behavior.
 7. Identify performance problems, duplicated logic, and unnecessary code.
 8. Improve maintainability and compatibility without breaking established functionality.
@@ -173,8 +173,8 @@ Inspect:
 
 Verify:
 
-- Nowsan integration.
-- Nowsan Lite integration.
+- Navasan integration.
+- Navasan Lite integration.
 - Plugin detection and dependency handling.
 - Metadata and post-type assumptions.
 - Hooks and APIs used by each integration.
@@ -186,7 +186,7 @@ Verify:
 
 The owner-approved integration contract is:
 
-- Nowsan and Nowsan Lite are alternative integrations.
+- Navasan and Navasan Lite are alternative integrations.
 - Neither is required for Toman-only operation.
 - Torob Scraper updates the foreign-currency product price.
 - The active currency plugin is responsible for applying the corresponding Toman price.
@@ -319,7 +319,7 @@ Completion criteria:
 
 Tasks:
 
-- Review Nowsan and Nowsan Lite integration logic.
+- Review Navasan and Navasan Lite integration logic.
 - Verify behavior with no currency plugin.
 - Verify assumptions about metadata, hooks, and product price updates.
 - Review PHP, WordPress, and WooCommerce compatibility claims.

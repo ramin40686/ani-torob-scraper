@@ -18,7 +18,7 @@ Record of important technical and project decisions. Each entry is immutable onc
 | D05 | 2026-12-26 | No auto-commit or auto-push | Owner must explicitly authorize Git operations | APPROVED |
 | P01 | 2026-12-26 | Product IDs 13143 and 17028 confirmed; testing and all necessary product-data modifications explicitly authorized for these two IDs only | Owner confirmation; environment is Production (payment gateway disabled, test-like state) | APPROVED |
 | P02 | 2026-12-26 | `includes/min-prices.php` must be preserved; future technical examination required | Owner decision; file must not be classified as unused based only on bootstrap inclusion pattern | APPROVED |
-| P03 | 2026-12-26 | Nowsan and Nowsan Lite are alternative integrations; neither mandatory for Toman-only operation; Torob Scraper updates foreign-currency price, active currency plugin handles Toman price | Owner decision; technical compatibility to be verified during source-code audit | APPROVED |
+| P03 | 2026-12-26 | Navasan and Navasan Lite are alternative integrations; neither mandatory for Toman-only operation; Torob Scraper updates foreign-currency price, active currency plugin handles Toman price | Owner decision; technical compatibility to be verified during source-code audit | APPROVED |
 
 ## Superseded Decisions
 

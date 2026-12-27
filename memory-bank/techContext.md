@@ -57,7 +57,7 @@
 |------------|------|-----------|----------|
 | WordPress | Core | Yes | All WP functions used |
 | WooCommerce | Plugin | Yes | `wc_get_product()`, product data tabs |
-| Nowsan Currency (mnswmc) or Nowsan Lite | Plugin | For currency features (alternative) | `post_type='mnswmc'`, `_mnswmc_*` meta |
+| Navasan Currency (mnswmc) or Navasan Lite | Plugin | For currency features (alternative) | `post_type='mnswmc'`, `_mnswmc_*` meta |
 | Proxy service(s) | External HTTP | For price fetching | Configurable via option |
 | jQuery | JS library | Yes (admin) | WP admin dependency |
 
@@ -68,14 +68,14 @@
 - The scraper must not require either currency plugin for Toman functionality.
 - Currency-specific functionality is unavailable.
 
-**When either currency plugin is installed (Nowsan or Nowsan Lite):**
+**When either currency plugin is installed (Navasan or Navasan Lite):**
 - Currency-priced products must be supported.
 - Torob Scraper calculates the competitive price and updates the product's foreign-currency price.
 - The active currency plugin is responsible for converting and applying the corresponding Toman price.
 - Torob Scraper must not independently assume responsibility for applying the converted Toman price.
 
 **Notes:**
-- Nowsan and Nowsan Lite are alternative integrations (not simultaneous).
+- Navasan and Navasan Lite are alternative integrations (not simultaneous).
 - Both plugins use identical or similar metadata.
 - Technical compatibility with both plugins remains to be verified during the source-code audit.
 
@@ -98,7 +98,7 @@
 - PHP 7.0+ (static-code inference: null coalescing operator `??` observed; no arrow functions or spread operators).
 - No `declare(strict_types=1)` in codebase.
 - WooCommerce: uses stable product API (no beta features).
-- Nowsan/Nowsan Lite: reads `_mnswmc_*` meta keys and `mnswmc` post type.
+- Navasan/Navasan Lite: reads `_mnswmc_*` meta keys and `mnswmc` post type.
 - WordPress: uses standard hooks, options API, transients API, cron API.
 
 ## Development & Testing Procedures

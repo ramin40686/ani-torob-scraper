@@ -12,7 +12,7 @@ Build and maintain the Torob Scraper WordPress plugin that automatically extract
 - Price fetching via configurable proxy service(s).
 - Price calculation with minimum price floor and competitive discount.
 - Support for simple, variable, and standalone variation products.
-- Currency-based product support via Nowsan (mnswmc) integration.
+- Currency-based product support via Navasan (mnswmc) integration.
 - Scheduled automation via WP-Cron (custom intervals).
 - Admin dashboard: products, scrap lists, cron jobs, crawler services, logs.
 - REST API endpoint for price checking.
@@ -29,7 +29,7 @@ Build and maintain the Torob Scraper WordPress plugin that automatically extract
 
 ## Constraints
 
-- Must remain compatible with Nowsan and Nowsan Lite plugins.
+- Must remain compatible with Navasan and Navasan Lite plugins.
 - All prices in Toman (integer) internally.
 - Persian RTL admin UI.
 - No JavaScript frameworks (jQuery only).
