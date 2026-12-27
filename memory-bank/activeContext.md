@@ -8,11 +8,11 @@ Phase 1 (Rules & Memory Bank Implementation) — COMPLETE.
 Documentation review phase — COMPLETE (P01–P03 resolved by owner).
 Novamira CLI connection — ESTABLISHED and VERIFIED.
 Roadmap documentation integration — COMPLETE.
-Phase 2 (Technical Source-Code Audit) — OWNER-APPROVED, NOT STARTED.
+Phase 2 (Technical Source-Code Audit) — IN PROGRESS (Stages 2.1–2.2 COMPLETE).
 
 ## Current Task
 
-None. Roadmap integration complete. Stage 2.1 is the next authorized task.
+None. Stage 2.2 (Security Audit) complete. Awaiting owner review before Stage 2.3.
 
 ## Completed Work
 
@@ -25,6 +25,8 @@ None. Roadmap integration complete. Stage 2.1 is the next authorized task.
 - Novamira CLI installed and connected to Production WordPress site (`https://torobbaza.ir`).
 - Connection verified via `novamira doctor --json` (all critical checks passed).
 - Project roadmap integrated at repository root (`PROJECT-ROADMAP.md`).
+- Stage 2.1: Source Inventory and Architecture Mapping — COMPLETE (report: `reports/audits/2026-12-27-source-inventory.md`).
+- Stage 2.2: Security Audit — COMPLETE (report: `reports/audits/2026-12-27-security-audit.md`). 13 findings: 1 Critical, 2 High, 5 Medium, 3 Low, 2 Informational.
 
 ## Approved Decisions
 
@@ -47,13 +49,13 @@ None. Roadmap integration complete. Stage 2.1 is the next authorized task.
 
 ## Immediate Next Steps (require explicit owner authorization)
 
-1. Execute Stage 2.1 — Source Inventory and Architecture Mapping (read-only, bounded task).
+1. Execute Stage 2.3 — Business Logic and Pricing Audit (read-only, bounded task).
 2. Merge `chore/phase-0-final-cleanup` into `main` (requires explicit owner authorization).
 
 ## Important Boundaries
 
-- Plugin audit and refactoring have NOT started.
-- No audit stage has been executed yet.
+- Plugin audit is IN PROGRESS (Stages 2.1–2.2 complete).
+- Refactoring has NOT started.
 - Product tests have NOT been executed (authorization granted, execution pending separate task).
 - No credentials are stored in project files.
 - Do not describe the environment as Local, Staging, or isolated.
@@ -62,6 +64,8 @@ None. Roadmap integration complete. Stage 2.1 is the next authorized task.
 
 ## Recent Changes
 
+- 2026-12-27: Stage 2.2 Security Audit complete — 13 findings (1 Critical, 2 High, 5 Medium, 3 Low, 2 Informational). Report: `reports/audits/2026-12-27-security-audit.md`.
+- 2026-12-27: Stage 2.1 Source Inventory complete. Report: `reports/audits/2026-12-27-source-inventory.md`.
 - 2026-12-27: Project roadmap integrated at repository root; Phase 2 plan owner-approved.
 - 2026-12-26: Novamira CLI installed and connected to Production WordPress site; connection verified.
 - 2026-12-26: Owner resolved P01–P03; documentation updated to reflect final decisions.
