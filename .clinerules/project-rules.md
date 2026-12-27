@@ -109,10 +109,12 @@ Do **not** automatically commit, push, or begin another task.
 
 ## Phase Discipline
 
-- Phases are defined in `PROJECT-ROADMAP.md` (authoritative).
+- Phases are defined in `PROJECT-ROADMAP.md` at the repository root (authoritative).
+- Roadmap entries describe approved plans and do not independently authorize execution.
 - **Do not advance to the next phase without explicit owner approval.**
 - No implementation before architecture approval.
 - No speculative code changes.
+- Cline must stop after completing the assigned task and wait for the owner's next instruction.
 
 ## Inspection Before Modification
 

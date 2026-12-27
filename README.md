@@ -14,6 +14,7 @@ The plugin provides:
 ## Repository Structure
 
 ```
+├── PROJECT-ROADMAP.md             # Authoritative project roadmap (phase governance)
 ├── plugin/
 │   └── Ani-torob-scraper/       # Original plugin source
 │       ├── torob-scraper.php    # Main plugin file
@@ -28,6 +29,12 @@ The plugin provides:
 ├── .gitignore
 └── README.md
 ```
+
+## Project Roadmap
+
+`PROJECT-ROADMAP.md` at the repository root is the **authoritative project roadmap**. It defines all project phases, their objectives, scope boundaries, execution order, deliverables, and completion criteria.
+
+Phase execution requires explicit project-owner authorization. The roadmap describes approved plans; it does not independently authorize execution.
 
 ## Baseline Status
 

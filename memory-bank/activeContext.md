@@ -1,16 +1,18 @@
 # Active Context
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 
 ## Current Phase
 
 Phase 1 (Rules & Memory Bank Implementation) — COMPLETE.
 Documentation review phase — COMPLETE (P01–P03 resolved by owner).
 Novamira CLI connection — ESTABLISHED and VERIFIED.
+Roadmap documentation integration — COMPLETE.
+Phase 2 (Technical Source-Code Audit) — OWNER-APPROVED, NOT STARTED.
 
 ## Current Task
 
-None. The documentation review phase is ready to close.
+None. Roadmap integration complete. Stage 2.1 is the next authorized task.
 
 ## Completed Work
 
@@ -22,6 +24,7 @@ None. The documentation review phase is ready to close.
 - Owner reviewed documentation and resolved P01, P02, P03.
 - Novamira CLI installed and connected to Production WordPress site (`https://torobbaza.ir`).
 - Connection verified via `novamira doctor --json` (all critical checks passed).
+- Project roadmap integrated at repository root (`PROJECT-ROADMAP.md`).
 
 ## Approved Decisions
 
@@ -30,7 +33,7 @@ None. The documentation review phase is ready to close.
 - D03: SUPERSEDED by P01.
 - D04: Loop-prevention rules mandatory — APPROVED.
 - D05: No auto-commit or auto-push — APPROVED.
-- P01: Product IDs 13143 and 17028 confirmed and authorized for testing — APPROVED.
+- P01: Product IDs 13143 and 17028 confirmed and authorized for testing and data modification (these two IDs only) — APPROVED.
 - P02: `includes/min-prices.php` must be preserved — APPROVED.
 - P03: Nowsan/Nowsan Lite are alternative integrations; neither mandatory for Toman-only — APPROVED.
 
@@ -44,12 +47,13 @@ None. The documentation review phase is ready to close.
 
 ## Immediate Next Steps (require explicit owner authorization)
 
-1. Owner plans and authorizes the technical source-code audit phase.
+1. Execute Stage 2.1 — Source Inventory and Architecture Mapping (read-only, bounded task).
 2. Merge `chore/phase-0-final-cleanup` into `main` (requires explicit owner authorization).
 
 ## Important Boundaries
 
 - Plugin audit and refactoring have NOT started.
+- No audit stage has been executed yet.
 - Product tests have NOT been executed (authorization granted, execution pending separate task).
 - No credentials are stored in project files.
 - Do not describe the environment as Local, Staging, or isolated.
@@ -58,6 +62,7 @@ None. The documentation review phase is ready to close.
 
 ## Recent Changes
 
+- 2026-12-27: Project roadmap integrated at repository root; Phase 2 plan owner-approved.
 - 2026-12-26: Novamira CLI installed and connected to Production WordPress site; connection verified.
 - 2026-12-26: Owner resolved P01–P03; documentation updated to reflect final decisions.
 - 2026-12-26: Phase 1 implementation completed and pushed (commit `a146767`).
