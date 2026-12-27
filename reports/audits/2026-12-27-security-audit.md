@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-27
 **Branch:** `chore/technical-audit-roadmap`
-**HEAD:** `2303bf7`
+**HEAD:** `f364da1`
 **Scope:** Static security audit of all 17 PHP source files in the Ani Torob Scraper plugin.
 **Method:** Source-code reading only. No log file contents inspected. No live-site testing.
 
@@ -631,13 +631,13 @@ $tbody.append(html);
 **Scenario (direct path via SEC-001):**
 1. Attacker (any authenticated user) calls `torob_test_scraper_ajax` with a crafted `test_url`.
 2. `torob_scraper_get_price()` logs the raw string to `torob-scraper-log.txt` (scraper.php line 104).
-3. An admin navigates to the Logs tab and clicks "Load More" (or the page loads with >50 entries).
-4. The JavaScript renders the malicious log entry, executing the injected code in the admin's browser session.
+3. An admin navigates to the Logs tab. The first 50 entries are server-rendered with proper escaping. The admin must click the "Load More" button to trigger the vulnerable JavaScript path for additional entries.
+4. The JavaScript renders the malicious log entry via `.append()`, executing the injected code in the admin's browser context.
 
 **Indirect path (via SEC-014 — requires prerequisite):**
 The SEC-014 POST handler stores the URL via `esc_url_raw()` into `_torob_scraper_link` meta. It does not write to the log file. For the URL to reach the log, a subsequent scraper execution (manual check, cron job, or bulk operation) must process that product.
 
-**Impact:** Full admin session compromise — cookie theft, session hijacking, arbitrary admin actions.
+**Impact:** Attacker-controlled JavaScript may execute in the administrator's browser context. This could potentially enable actions available to that administrator, subject to browser and session protections. Cookie theft and session hijacking have not been demonstrated by this static audit.
 
 **Recommendation:**
 1. Replace innerHTML template with DOM API (`document.createElement()`, `.textContent`).
