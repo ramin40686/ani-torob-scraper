@@ -775,7 +775,7 @@ The SEC-014 POST handler stores the URL via `esc_url_raw()` into `_torob_scraper
 | Impact \ Likelihood | Rare | Possible | Likely |
 |---------------------|------|----------|--------|
 | **Critical** (pricing/data compromise) | — | SEC-014 (unauthenticated) | SEC-014 (if product IDs known) |
-| **High** (session compromise) | — | SEC-001+002 chain | — |
+| **High** (administrator-context JavaScript execution) | — | SEC-001+002 chain | — |
 | **Medium** (data tampering / info disclosure) | SEC-006 | SEC-004, SEC-005, SEC-007 | — |
 | **Low** (code quality) | SEC-008–013 | — | — |
 
