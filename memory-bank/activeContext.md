@@ -26,7 +26,7 @@ None. Stage 2.2 (Security Audit) complete. Awaiting owner review before Stage 2.
 - Connection verified via `novamira doctor --json` (all critical checks passed).
 - Project roadmap integrated at repository root (`PROJECT-ROADMAP.md`).
 - Stage 2.1: Source Inventory and Architecture Mapping — COMPLETE (report: `reports/audits/2026-12-27-source-inventory.md`).
-- Stage 2.2: Security Audit — COMPLETE (report: `reports/audits/2026-12-27-security-audit.md`). 13 findings: 1 Critical, 2 High, 5 Medium, 3 Low, 2 Informational.
+- Stage 2.2: Security Audit — COMPLETE (report: `reports/audits/2026-12-27-security-audit.md`). 14 findings: 2 Critical, 2 High, 5 Medium, 3 Low, 2 Informational.
 
 ## Approved Decisions
 
@@ -64,7 +64,7 @@ None. Stage 2.2 (Security Audit) complete. Awaiting owner review before Stage 2.
 
 ## Recent Changes
 
-- 2026-12-27: Stage 2.2 Security Audit complete — 13 findings (1 Critical, 2 High, 5 Medium, 3 Low, 2 Informational). Report: `reports/audits/2026-12-27-security-audit.md`.
+- 2026-12-27: Stage 2.2 Security Audit corrected — 14 findings (2 Critical, 2 High, 5 Medium, 3 Low, 2 Informational). New critical finding SEC-014 (unauthenticated POST handler). Report: `reports/audits/2026-12-27-security-audit.md`.
 - 2026-12-27: Stage 2.1 Source Inventory complete. Report: `reports/audits/2026-12-27-source-inventory.md`.
 - 2026-12-27: Project roadmap integrated at repository root; Phase 2 plan owner-approved.
 - 2026-12-26: Novamira CLI installed and connected to Production WordPress site; connection verified.

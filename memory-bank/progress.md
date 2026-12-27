@@ -6,9 +6,9 @@
 
 | Date | Task | Branch | Status |
 |------|------|--------|--------|
-| 2026-12-27 | Stage 2.2 — Security Audit (13 findings) | `chore/technical-audit-roadmap` | COMPLETE (uncommitted) |
-| 2026-12-27 | Stage 2.1 — Source Inventory and Architecture Mapping | `chore/technical-audit-roadmap` | COMPLETE (uncommitted) |
-| 2026-12-27 | Project roadmap integrated at repository root | `chore/technical-audit-roadmap` | COMPLETE (uncommitted) |
+| 2026-12-27 | Stage 2.2 — Security Audit (14 findings) | `chore/technical-audit-roadmap` | COMPLETE (commit `ed0fee53`, pushed and remotely verified) |
+| 2026-12-27 | Stage 2.1 — Source Inventory and Architecture Mapping | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
+| 2026-12-27 | Project roadmap integrated at repository root | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
 | 2026-12-26 | Owner decisions P01, P02, P03 resolved and documented | `chore/phase-0-final-cleanup` | COMPLETE |
 | 2026-12-26 | Documentation corrections (status synchronization) | `chore/phase-0-final-cleanup` | COMPLETE (commit `425b50909323f13d4172c3d919e3638f38e09ec4`, pushed and remotely verified) |
 | 2026-12-26 | Phase 1: Implement 12 rule/skill files + 6 Memory Bank files | `chore/phase-0-final-cleanup` | COMPLETE (commit `a146767797d4a7ae68c8277a63801285d7d39a68`, pushed and remotely verified) |
@@ -37,7 +37,7 @@
 | Cline rules and memory bank defined | ✅ Complete (commit `a146767`, 2026-12-26) |
 | Phase 1: Rules and Memory Bank implementation | ✅ Complete (commit `a146767`, pushed and remotely verified) |
 | Documentation review and owner decisions (P01–P03) | ✅ Complete (commit `425b509`, 2026-12-26) |
-| Project roadmap integrated at repository root | ✅ Complete (2026-12-27, uncommitted) |
+| Project roadmap integrated at repository root | ✅ Complete (2026-12-27, committed and pushed) |
 | Phase 2: Technical source-code audit | ⏳ IN PROGRESS (Stages 2.1–2.2 complete) |
 | Phase 3: Architecture | ⏳ Not started (requires owner authorization) |
 | Phase 4: Implementation | ⏳ Not started (requires owner authorization) |
