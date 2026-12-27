@@ -10,7 +10,7 @@
 
 ## 1. Executive Summary
 
-The plugin implements a single core pricing formula — `suggested = max($min, $cheapest - $discount)` — replicated across **12 distinct code locations** spanning 7 files. While the arithmetic is consistent, the **guard conditions, fallback behavior, discount sourcing, and currency handling differ materially** between apply paths (cron, AJAX) and display paths (meta-box, dashboard, variation rows). These differences create scenarios where the **displayed suggested price does not match the price that would actually be applied**, and where the **same product receives different treatment depending on the execution path** (cron vs. AJAX vs. manual).
+The plugin implements a single core pricing formula — `suggested = max($min, $cheapest - $discount)` — replicated across **14 formula expressions** spanning 6 files. While the arithmetic is consistent, the **guard conditions, fallback behavior, discount sourcing, and currency handling differ materially** between apply paths (cron, AJAX) and display paths (meta-box, dashboard, variation rows). These differences create scenarios where the **displayed suggested price does not match the price that would actually be applied**, and where the **same product receives different treatment depending on the execution path** (cron vs. AJAX vs. manual).
 
 **Critical findings:**
 - The apply paths do NOT fall back to the global `torob_scraper_competitive_discount` option, while all display paths do. A product with no per-product discount set will show a different suggested price than what gets applied.
@@ -83,7 +83,9 @@ Where:
 | 9 | `meta-box.php` | 95–99 | Product edit tab — simple product display | **Display** |
 | 10 | `dashboard-products-table.php` | 349–353 | Dashboard table — suggested price column | **Display** |
 | 11 | `variation-row-renderer.php` | 14–18 | Variation row — suggested price cell | **Display** |
-| 12 | `admin-scripts.js` | 34, 52, 234 | Client-side — product edit + scrap list | **Display/Apply** |
+| 12 | `admin-scripts.js` | 34 | Client-side — product edit tab, simple product (post-check update) | **Display** |
+| 13 | `admin-scripts.js` | 52 | Client-side — product edit tab, variation rows (post-check update) | **Display** |
+| 14 | `admin-scripts.js` | 234 | Client-side — scrap list "Apply" button (sends to server) | **Display/Apply** |
 
 ### 3.3 Fallback Min Price
 
@@ -180,10 +182,12 @@ The guard condition determines **when the formula is applied** vs. **when the pr
 **File:** `meta-box.php` line 68–71
 
 When `$cheapest = 0` (no Torob price fetched yet):
-- Guard: `$price <= 0` → FALSE (assuming price > 0)
-- Result: `max($min_price, 0 - $discount_v)` = `$min_price`
+- **Variation guard:** `$price <= 0` → FALSE (assuming price > 0) → guard fails
+- **Variation result:** `max($min_price, 0 - $discount_v)` = `$min_price`
+- **Simple guard:** `$current_price <= 0` → FALSE, `$cheapest > 0` → FALSE → guard fails
+- **Simple result:** `max($min_price, 0 - $discount)` = `$min_price`
 
-**Impact:** The meta-box shows the minimum price as the "suggested price" when no Torob data exists. This is misleading — it implies a price change is recommended when in fact no data is available. The simple product guard (line 95–99) **does** include `cheapest > 0`, so it correctly shows "—" in this case.
+**Impact:** Both the simple and variation branches display the minimum price as the "suggested price" when no Torob data exists. This is misleading — it implies a price change is recommended when in fact no data is available. The simple product guard includes `$cheapest > 0` as a condition for keeping the current price, but when it fails (cheapest = 0), the else branch still computes `max(min, 0 - discount)` = `min`. The variation guard additionally lacks this explicit check, but the practical effect is the same: both display the minimum price.
 
 ---
 
@@ -266,11 +270,14 @@ When a product is detected as currency-based, the apply paths:
 2. Convert: `$currency_price = round($suggested / $rate, 2)`.
 3. Update `_mnswmc_regular_price` meta directly.
 4. Do **NOT** call `$product->set_regular_price()` or `$product->save()`.
-5. Do **NOT** call `torob_scraper_log_apply()`.
+5. Do **NOT** call `torob_scraper_log_apply()` (production log).
+6. **DO** call `torob_scraper_log_debug_apply()` (debug log) — this is called for all products regardless of currency status, but only writes when `torob_scraper_debug_mode` is enabled.
+
+The behavior is identical between cron and AJAX paths: both skip the production log for currency products and both call the debug log for all products.
 
 Per decision P03: "Torob Scraper updates the foreign-currency product price. The active currency plugin is responsible for applying the corresponding Toman price."
 
-**Risk:** If the currency plugin (Navasan/Navasan Lite) is not installed or active, the Toman price (`_regular_price`) is never updated, and the product shows the old Toman price on the frontend. There is no warning or fallback.
+**Risk:** If the currency plugin (Navasan/Navasan Lite) is not installed or active, the Toman price (`_regular_price`) is never updated, and the product shows the old Toman price on the frontend. There is no warning or fallback. Additionally, currency product price changes are invisible in the production log, making audit trails incomplete unless debug mode is enabled.
 
 ### 6.5 Rounding Inconsistencies
 
@@ -449,8 +456,8 @@ For variable products, `$price` is the computed default/cheapest variation price
 | **BL-03** | **High** | Dashboard table guard for variable products compares `cheapest` against parent's `get_regular_price()` instead of the computed variation price. | `dashboard-products-table.php` line 351 |
 | **BL-04** | **Medium** | Cron path has variable-product parent fallback commented out; AJAX path has it active. Same product, different behavior. | `functions-cron.php` lines 133–155 vs. `ajax-handler.php` lines 209–255 |
 | **BL-05** | **Medium** | Currency rate read from 3 different sources. Could return different values. | `functions-cron.php`, `meta-box.php`, `min-prices.php` |
-| **BL-06** | **Medium** | Meta-box variation guard missing `cheapest > 0` check. Shows min price as "suggested" when no Torob data exists. | `meta-box.php` lines 68–71 |
-| **BL-07** | **Medium** | Currency product price changes are not logged. | All apply paths |
+| **BL-06** | **Medium** | Meta-box displays min price as "suggested" when no Torob data exists (cheapest = 0). Both simple and variation branches are affected. Variation guard additionally lacks explicit `cheapest > 0` condition. | `meta-box.php` lines 68–71, 95–99 |
+| **BL-07** | **Medium** | Currency product price changes are not recorded in the production log (`torob_scraper_log_apply`). The debug log (`torob_scraper_log_debug_apply`) does record them when debug mode is enabled. | All apply paths |
 | **BL-08** | **Low** | Rounding strategy inconsistent: `round()`, `intval()`, `round($x, -3)`. | `pricing-helpers.php`, `min-prices.php`, `dashboard-page.php` |
 | **BL-09** | **Low** | JS scrap-list "Apply" uses hardcoded `min=0`, `discount=10000`. | `admin-scripts.js` lines 232–234 |
 | **BL-10** | **Low** | `sleep(10)` in cron `check_apply` blocks execution. | `torob-scraper.php` line 122 |
@@ -469,7 +476,7 @@ For variable products, `$price` is the computed default/cheapest variation price
 | # | Recommendation | Addresses |
 |---|---------------|-----------|
 | R1 | **Unify the guard condition** across all paths. The apply paths' guard should be the single source of truth. Display paths should use the same guard and the same "if pass → calculate, if fail → show current price" logic. | BL-02, BL-03, BL-06 |
-| R2 | **Add global discount fallback to apply paths.** In `functions-cron.php` and `ajax-handler.php`, after reading `_torob_scraper_discount` meta, add: `if (!$discount) $discount = (float) get_option('torob_scraper_competitive_discount', 10000);` | BL-01 |
+| R2 | **Add global discount fallback to apply paths, distinguishing absent meta from explicit zero.** In `functions-cron.php` and `ajax-handler.php`, check whether `_torob_scraper_discount` meta is empty/absent (not merely falsy). Only fall back to the global option when no value has been stored. An explicitly stored zero must be respected as "no discount." Example: `$raw = get_post_meta($id, '_torob_scraper_discount', true); $discount = ($raw === '' || $raw === null) ? (float) get_option('torob_scraper_competitive_discount', 10000) : (float) $raw;` | BL-01 |
 | R3 | **Fix dashboard table guard for variable products.** Change `$cheapest != $product->get_regular_price()` to `$cheapest != $price` (the computed variation price). | BL-03 |
 
 ### Priority 2 — Consistency
@@ -496,7 +503,7 @@ For variable products, `$price` is the computed default/cheapest variation price
 | # | Recommendation | Addresses |
 |---|---------------|-----------|
 | R13 | **Rename `wcpm_get_price_type()`** to `torob_scraper_get_price_type()`. Standardize return values. | BL-13 |
-| R14 | **Extract the pricing formula into a single shared function** that all 12 locations call. | All |
+| R14 | **Extract the pricing formula into a single shared function** that all 14 formula expressions call. | All |
 | R15 | **Add a TTL or timestamp** to `_torob_scraper_cheapest_price`. | BL-15 |
 
 ---
@@ -531,7 +538,8 @@ PRICE APPLICATION
   Currency product:
     $currency_price = round($suggested / $rate, 2)
     update_post_meta(_mnswmc_regular_price, $currency_price)
-    (NO save, NO log — currency plugin handles Toman sync)
+    (NO save, NO production log — currency plugin handles Toman sync)
+    (Debug log IS called when debug mode enabled)
 ```
 
 ---
@@ -540,7 +548,7 @@ PRICE APPLICATION
 
 | Item | Status |
 |------|--------|
-| All 12 formula locations identified | ✅ Verified via regex search + manual reading |
+| All 14 formula expressions identified | ✅ Verified via regex search + manual reading |
 | Guard conditions compared | ✅ Verified by reading each location in context |
 | Discount sourcing traced | ✅ Verified by reading all `get_post_meta` / `get_option` calls |
 | Currency rate sources traced | ✅ Verified by reading all rate-reading code |
