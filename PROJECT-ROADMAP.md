@@ -65,7 +65,7 @@ The work must preserve the plugin's intended business behavior unless the owner 
 |---|---|---|---|
 | 0 | Repository Bootstrap and Baseline | Establish Git repository, original source baseline, and project rules | COMPLETE |
 | 1 | Rules and Memory Bank | Establish Cline rules, project context, and operating procedures | COMPLETE |
-| 2 | Technical Source-Code Audit | Perform a comprehensive read-only technical audit | AUTHORIZED — NOT STARTED |
+| 2 | Technical Source-Code Audit | Perform a comprehensive read-only technical audit | IN PROGRESS — Stage 2.1 COMPLETE |
 | 3 | Architecture and Remediation Design | Define approved target architecture and prioritized fixes | NOT STARTED |
 | 4 | Implementation and Refactoring | Implement approved fixes in controlled increments | NOT STARTED |
 | 5 | Verification and Regression Testing | Verify functionality, security, compatibility, and regression behavior | NOT STARTED |
@@ -253,15 +253,56 @@ Completion criteria:
 
 **Stop after Stage 2.1 for owner review and approval.**
 
+**Status: COMPLETE (2026-12-27).** Report: `reports/audits/2026-12-27-source-inventory.md`.
+
+#### Stage 2.1 Findings Carried Forward
+
+The following Stage 2.1 observations are explicitly mapped to subsequent stages. They are inputs, not conclusions — each must be independently verified in its assigned stage.
+
+| Finding (Stage 2.1) | Carried to Stage |
+|----------------------|-----------------|
+| 7 AJAX handlers missing capability checks; 1 missing nonce; 1 missing both | **2.2** — Security Audit |
+| `$wpdb` queries without `prepare()` (static SQL, low risk) | **2.2** — Security Audit |
+| `$_POST` without `wp_unslash()` in multiple files | **2.2** — Security Audit |
+| Log files in plugin `admin/` directory (potentially web-accessible) | **2.2** — Security Audit |
+| Test-scraper AJAX endpoint (`torob_test_scraper_ajax`) — separate assessment | **2.2** — Security Audit |
+| Price formula duplicated in 5+ locations with inconsistent guard conditions | **2.3** — Business Logic & Pricing Audit |
+| Simple, variable, and individual variation pricing paths | **2.3** — Business Logic & Pricing Audit |
+| Toman and foreign-currency pricing paths | **2.3** — Business Logic & Pricing Audit |
+| Minimum-price fallback and competitive discount edge cases | **2.3** — Business Logic & Pricing Audit |
+| Consistency between displayed suggested prices and actually applied prices | **2.3** — Business Logic & Pricing Audit |
+| 4 AJAX actions in `admin-scripts.js` with no server handler | **2.4** — Hooks, APIs & Cron Audit |
+| Legacy daily cron (`torob_scraper_cron_event`) scheduled but no callback registered | **2.4** — Hooks, APIs & Cron Audit |
+| List-based cron job registration, execution, and cleanup | **2.4** — Hooks, APIs & Cron Audit |
+| `sleep(10)` in `check_apply` | **2.4** — Hooks, APIs & Cron Audit |
+| Hook registration and lifecycle correctness | **2.4** — Hooks, APIs & Cron Audit |
+| Navasan and Navasan Lite integration behavior | **2.5** — Integrations & Compatibility Audit |
+| Shared and alternative integration behavior | **2.5** — Integrations & Compatibility Audit |
+| External options, metadata, currency-rate lookup, and CPT dependencies | **2.5** — Integrations & Compatibility Audit |
+| Toman-only operation when neither currency plugin is installed | **2.5** — Integrations & Compatibility Audit |
+| Foreign-currency behavior when either supported integration is active | **2.5** — Integrations & Compatibility Audit |
+| Redundant file loading (e.g. `scraper.php` loaded both in bootstrap and via `function_exists`) | **2.6** — Performance, Code Quality & Consolidated Report |
+| Duplicate function definitions | **2.6** — Performance, Code Quality & Consolidated Report |
+| Repeated price and currency lookup logic | **2.6** — Performance, Code Quality & Consolidated Report |
+| Large procedural files and mixed responsibilities | **2.6** — Performance, Code Quality & Consolidated Report |
+| Unreachable or obsolete code (after confirming actual reachability) | **2.6** — Performance, Code Quality & Consolidated Report |
+| Inconsistent debug-mode value handling (`false`, `'yes'`, `'1'`) | **2.6** — Performance, Code Quality & Consolidated Report |
+| Expensive database operations and unnecessary work during admin requests | **2.6** — Performance, Code Quality & Consolidated Report |
+| Log-related file I/O behavior (source-code inspection only) | **2.6** — Performance, Code Quality & Consolidated Report |
+
 ### Stage 2.2 — Security Audit
 
 Tasks:
 
 - Inspect all relevant security boundaries.
-- Review AJAX, REST, admin, and product-update permissions.
+- Complete review of all 15 registered AJAX handlers: nonce verification and capability authorization for each.
+- Separate assessment of the test-scraper AJAX endpoint (`torob_test_scraper_ajax`).
+- Review REST API permission callbacks and request validation.
 - Trace input-to-output and input-to-database paths.
-- Verify nonce and capability checks.
-- Assess HTTP and filesystem risks.
+- Input validation, sanitization, and output escaping.
+- SQL query safety and `$wpdb` usage (including queries without `prepare()`).
+- Assess HTTP and filesystem risks (including log file location).
+- Evidence-based severity and exploitability assessment for each finding.
 - Record evidence and reproducible scenarios.
 
 Deliverable:
@@ -279,11 +320,15 @@ Completion criteria:
 Tasks:
 
 - Trace pricing calculations end to end.
+- Examine all five or more identified price-formula locations and their differences in guard conditions and resulting behavior.
 - Compare manual, AJAX, and Cron execution paths.
-- Verify product-type handling.
-- Verify minimum-price and discount behavior.
+- Verify product-type handling: simple products, variable products, and individual variations.
+- Verify minimum-price and discount behavior, including minimum-price fallback.
+- Examine competitive discount and cheapest-price edge cases.
+- Review Toman and foreign-currency pricing paths.
+- Verify consistency between displayed suggested prices and actually applied prices.
 - Examine edge cases and failure handling.
-- Review Toman and currency-related calculations.
+- Do not assume that identical formulas are necessarily the correct solution. Establish the intended business behavior first.
 
 Deliverable:
 
@@ -300,9 +345,12 @@ Completion criteria:
 Tasks:
 
 - Review WordPress and WooCommerce hooks.
-- Review AJAX registration and execution.
+- Review AJAX registration and execution, including the four AJAX actions referenced in `admin-scripts.js` for which no server handler was identified.
 - Review REST routes and permissions.
-- Review Cron scheduling, callbacks, locking, and cleanup.
+- Review legacy daily Cron scheduling (`torob_scraper_cron_event`) and callback registration.
+- Review list-based Cron job registration, execution, and cleanup.
+- Assess the `sleep(10)` operation in `check_apply`.
+- Review hook registration and lifecycle correctness.
 - Trace relevant execution order and dependencies.
 
 Deliverable:
@@ -319,11 +367,16 @@ Completion criteria:
 
 Tasks:
 
-- Review Navasan and Navasan Lite integration logic.
-- Verify behavior with no currency plugin.
+- Review Navasan integration logic.
+- Review Navasan Lite integration logic.
+- Document shared and alternative integration behavior.
+- Verify external options, metadata, currency-rate lookup, and CPT dependencies.
+- Verify Toman-only operation when neither currency plugin is installed.
+- Verify foreign-currency behavior when either supported integration is active.
 - Verify assumptions about metadata, hooks, and product price updates.
 - Review PHP, WordPress, and WooCommerce compatibility claims.
 - Reconcile conflicting compatibility documentation.
+- Preserve the existing owner decisions concerning these integrations (P03).
 
 Deliverable:
 
@@ -340,6 +393,14 @@ Completion criteria:
 Tasks:
 
 - Review performance and maintainability.
+- Identify redundant file loading (e.g. `scraper.php` loaded both in bootstrap and via `function_exists`).
+- Identify duplicate function definitions.
+- Identify repeated price and currency lookup logic.
+- Assess large procedural files and mixed responsibilities.
+- Identify unreachable or obsolete code, after confirming actual reachability.
+- Document inconsistent debug-mode value handling (`false`, `'yes'`, `'1'`).
+- Identify expensive database operations and unnecessary work during admin requests.
+- Review log-related file I/O behavior through source-code inspection only (do not open or inspect actual log files).
 - Consolidate findings from all preceding stages.
 - Remove duplicate findings.
 - Assign severity and confidence.
@@ -603,14 +664,16 @@ As of 2026-12-27:
 | Owner decisions P01–P03 | APPROVED |
 | Novamira connection | ESTABLISHED (Cline-reported verification) |
 | Phase 2 plan | OWNER-APPROVED |
-| Phase 2 Stage 2.1 | NOT STARTED |
-| Source-code audit | NOT STARTED |
+| Phase 2 Stage 2.1 | COMPLETE (2026-12-27) |
+| Source-code audit | IN PROGRESS (Stage 2.1 complete, awaiting owner review) |
 | Production modifications | NOT authorized by this roadmap |
 | Phase 3 architecture | NOT STARTED |
 | Implementation | NOT STARTED |
 
 ## Immediate Next Step
 
-Execute **Stage 2.1 — Source Inventory and Architecture Mapping** as a separate, bounded, read-only task.
+Stage 2.1 is complete. The report is at `reports/audits/2026-12-27-source-inventory.md`.
 
-Stop after submitting its report and wait for owner review before proceeding to Stage 2.2.
+Await owner review of the Stage 2.1 report. Upon approval, execute **Stage 2.2 — Security Audit** as a separate, bounded, read-only task.
+
+Stop after submitting its report and wait for owner review before proceeding to Stage 2.3.
