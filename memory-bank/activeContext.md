@@ -8,11 +8,11 @@ Phase 1 (Rules & Memory Bank Implementation) — COMPLETE.
 Documentation review phase — COMPLETE (P01–P03 resolved by owner).
 Novamira CLI connection — ESTABLISHED and VERIFIED.
 Roadmap documentation integration — COMPLETE.
-Phase 2 (Technical Source-Code Audit) — IN PROGRESS (Stages 2.1–2.2 COMPLETE).
+Phase 2 (Technical Source-Code Audit) — IN PROGRESS (Stages 2.1–2.3 COMPLETE).
 
 ## Current Task
 
-None. Stage 2.2 (Security Audit) complete. Awaiting owner review before Stage 2.3.
+None. Stage 2.3 (Business Logic & Pricing Audit) complete. Awaiting owner review before Stage 2.4.
 
 ## Completed Work
 
@@ -27,6 +27,7 @@ None. Stage 2.2 (Security Audit) complete. Awaiting owner review before Stage 2.
 - Project roadmap integrated at repository root (`PROJECT-ROADMAP.md`).
 - Stage 2.1: Source Inventory and Architecture Mapping — COMPLETE (report: `reports/audits/2026-12-27-source-inventory.md`).
 - Stage 2.2: Security Audit — COMPLETE (report: `reports/audits/2026-12-27-security-audit.md`). 14 findings: 1 Critical, 3 High, 4 Medium, 4 Low, 2 Informational.
+- Stage 2.3: Business Logic & Pricing Audit — COMPLETE (report: `reports/audits/2026-12-27-business-logic-audit.md`). 15 findings: 3 High, 4 Medium, 6 Low, 2 Informational.
 
 ## Approved Decisions
 
@@ -49,12 +50,12 @@ None. Stage 2.2 (Security Audit) complete. Awaiting owner review before Stage 2.
 
 ## Immediate Next Steps (require explicit owner authorization)
 
-1. Execute Stage 2.3 — Business Logic and Pricing Audit (read-only, bounded task).
+1. Execute Stage 2.4 — remaining audit stage (requires owner review of Stage 2.3 report first).
 2. Merge `chore/phase-0-final-cleanup` into `main` (requires explicit owner authorization).
 
 ## Important Boundaries
 
-- Plugin audit is IN PROGRESS (Stages 2.1–2.2 complete).
+- Plugin audit is IN PROGRESS (Stages 2.1–2.3 complete).
 - Refactoring has NOT started.
 - Product tests have NOT been executed (authorization granted, execution pending separate task).
 - No credentials are stored in project files.
@@ -64,6 +65,7 @@ None. Stage 2.2 (Security Audit) complete. Awaiting owner review before Stage 2.
 
 ## Recent Changes
 
+- 2026-12-27: Stage 2.3 Business Logic & Pricing Audit finalized — 15 findings (3 High, 4 Medium, 6 Low, 2 Informational). Key issues: display/apply guard mismatch, discount fallback inconsistency, dashboard variable-product guard bug. Report: `reports/audits/2026-12-27-business-logic-audit.md`.
 - 2026-12-27: Stage 2.2 Security Audit finalized — 14 findings (1 Critical, 3 High, 4 Medium, 4 Low, 2 Informational). Corrections: SQL inventory (6 queries), SEC-002 Vector A removed (not exploitable), SEC-014 terminology refined. Report: `reports/audits/2026-12-27-security-audit.md`.
 - 2026-12-27: Stage 2.1 Source Inventory complete. Report: `reports/audits/2026-12-27-source-inventory.md`.
 - 2026-12-27: Project roadmap integrated at repository root; Phase 2 plan owner-approved.

@@ -6,6 +6,7 @@
 
 | Date | Task | Branch | Status |
 |------|------|--------|--------|
+| 2026-12-27 | Stage 2.3 — Business Logic & Pricing Audit (15 findings) | `chore/technical-audit-roadmap` | COMPLETE (report written, pending commit) |
 | 2026-12-27 | Stage 2.2 — Security Audit (14 findings) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
 | 2026-12-27 | Stage 2.1 — Source Inventory and Architecture Mapping | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
 | 2026-12-27 | Project roadmap integrated at repository root | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
@@ -21,8 +22,8 @@
 
 | Task | Priority | Blocker |
 |------|----------|---------|
-| Stage 2.3 — Business Logic and Pricing Audit | High | Owner review of Stage 2.2 report |
-| Stages 2.4–2.6 (remaining audit stages) | High | Stage 2.3 completion + owner approval |
+| Stage 2.4 — remaining audit stage | High | Owner review of Stage 2.3 report |
+| Stages 2.5–2.6 (remaining audit stages) | High | Stage 2.4 completion + owner approval |
 | Testing on products 13143 and 17028 | Medium | Separate task authorization (outside Phase 2 scope) |
 | Subsequent refactoring and optimization | Low | Audit findings |
 | Merge `chore/phase-0-final-cleanup` into `main` | High | Owner authorization |
@@ -38,7 +39,7 @@
 | Phase 1: Rules and Memory Bank implementation | ✅ Complete (commit `a146767`, pushed and remotely verified) |
 | Documentation review and owner decisions (P01–P03) | ✅ Complete (commit `425b509`, 2026-12-26) |
 | Project roadmap integrated at repository root | ✅ Complete (2026-12-27, committed and pushed) |
-| Phase 2: Technical source-code audit | ⏳ IN PROGRESS (Stages 2.1–2.2 complete) |
+| Phase 2: Technical source-code audit | ⏳ IN PROGRESS (Stages 2.1–2.3 complete) |
 | Phase 3: Architecture | ⏳ Not started (requires owner authorization) |
 | Phase 4: Implementation | ⏳ Not started (requires owner authorization) |
 
