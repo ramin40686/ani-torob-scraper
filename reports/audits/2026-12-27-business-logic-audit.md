@@ -271,13 +271,19 @@ When a product is detected as currency-based, the apply paths:
 3. Update `_mnswmc_regular_price` meta directly.
 4. Do **NOT** call `$product->set_regular_price()` or `$product->save()`.
 5. Do **NOT** call `torob_scraper_log_apply()` (production log).
-6. **DO** call `torob_scraper_log_debug_apply()` (debug log) — this is called for all products regardless of currency status, but only writes when `torob_scraper_debug_mode` is enabled.
 
-The behavior is identical between cron and AJAX paths: both skip the production log for currency products and both call the debug log for all products.
+**Logging behavior differs between Cron and AJAX:**
+
+| Path | Production log (`torob_scraper_log_apply`) | Debug log (`torob_scraper_log_debug_apply`) |
+|------|-------------------------------------------|---------------------------------------------|
+| **Cron** (simple + variation) | Not called for currency products (inside `else` branch) | Not called for currency products (inside `else` branch) |
+| **AJAX** (simple + variation) | Not called for currency products (inside `else` branch) | **Called for all products** (outside the `if/else`); writes only when `torob_scraper_debug_mode` is enabled |
+
+In the Cron path, both logging calls are structurally inside the non-currency `else` branch (`functions-cron.php` lines 52–68, 109–125). Currency products receive no log entry of any kind. In the AJAX path, the debug log call is positioned after the closing brace of the `if/else` block (`ajax-handler.php` lines 94–103, 186–195), so it executes for both currency and non-currency products.
 
 Per decision P03: "Torob Scraper updates the foreign-currency product price. The active currency plugin is responsible for applying the corresponding Toman price."
 
-**Risk:** If the currency plugin (Navasan/Navasan Lite) is not installed or active, the Toman price (`_regular_price`) is never updated, and the product shows the old Toman price on the frontend. There is no warning or fallback. Additionally, currency product price changes are invisible in the production log, making audit trails incomplete unless debug mode is enabled.
+**Risk:** If the currency plugin (Navasan/Navasan Lite) is not installed or active, the Toman price (`_regular_price`) is never updated, and the product shows the old Toman price on the frontend. There is no warning or fallback. Additionally, currency product price changes are invisible in the production log in all paths, and in the Cron path they are also absent from the debug log — making audit trails incomplete for cron-applied currency price changes regardless of debug mode.
 
 ### 6.5 Rounding Inconsistencies
 
@@ -457,7 +463,7 @@ For variable products, `$price` is the computed default/cheapest variation price
 | **BL-04** | **Medium** | Cron path has variable-product parent fallback commented out; AJAX path has it active. Same product, different behavior. | `functions-cron.php` lines 133–155 vs. `ajax-handler.php` lines 209–255 |
 | **BL-05** | **Medium** | Currency rate read from 3 different sources. Could return different values. | `functions-cron.php`, `meta-box.php`, `min-prices.php` |
 | **BL-06** | **Medium** | Meta-box displays min price as "suggested" when no Torob data exists (cheapest = 0). Both simple and variation branches are affected. Variation guard additionally lacks explicit `cheapest > 0` condition. | `meta-box.php` lines 68–71, 95–99 |
-| **BL-07** | **Medium** | Currency product price changes are not recorded in the production log (`torob_scraper_log_apply`). The debug log (`torob_scraper_log_debug_apply`) does record them when debug mode is enabled. | All apply paths |
+| **BL-07** | **Medium** | Currency product price changes are not recorded in the production log (`torob_scraper_log_apply`) in any path. In the Cron path, the debug log (`torob_scraper_log_debug_apply`) is also not called for currency products (both calls are inside the `else` branch). In the AJAX path, the debug log is called for all products but only writes when debug mode is enabled. | `functions-cron.php` lines 52–68, 109–125; `ajax-handler.php` lines 89–103, 181–195 |
 | **BL-08** | **Low** | Rounding strategy inconsistent: `round()`, `intval()`, `round($x, -3)`. | `pricing-helpers.php`, `min-prices.php`, `dashboard-page.php` |
 | **BL-09** | **Low** | JS scrap-list "Apply" uses hardcoded `min=0`, `discount=10000`. | `admin-scripts.js` lines 232–234 |
 | **BL-10** | **Low** | `sleep(10)` in cron `check_apply` blocks execution. | `torob-scraper.php` line 122 |
@@ -486,7 +492,7 @@ For variable products, `$price` is the computed default/cheapest variation price
 | R4 | **Unify the variable-product parent fallback.** Either enable it in both paths or disable it in both. | BL-04 |
 | R5 | **Unify the currency rate source.** Create a single helper function that all paths use. | BL-05 |
 | R6 | **Add `cheapest > 0` to the meta-box variation guard.** | BL-06 |
-| R7 | **Add logging for currency product price changes.** | BL-07 |
+| R7 | **Add production logging for currency product price changes in all apply paths.** At minimum, move the Cron debug log call outside the `else` branch to match AJAX behavior, and add a `torob_scraper_log_apply()` call (or equivalent) for currency products. | BL-07 |
 
 ### Priority 3 — Robustness
 
@@ -539,7 +545,8 @@ PRICE APPLICATION
     $currency_price = round($suggested / $rate, 2)
     update_post_meta(_mnswmc_regular_price, $currency_price)
     (NO save, NO production log — currency plugin handles Toman sync)
-    (Debug log IS called when debug mode enabled)
+    Cron: NO debug log either (both log calls inside else branch)
+    AJAX: debug log IS called (outside if/else), writes only in debug mode
 ```
 
 ---
