@@ -54,9 +54,9 @@ The Ani Torob Scraper plugin underwent a comprehensive 6-stage technical audit c
 
 | ID | Stage | Finding | Location |
 |----|-------|---------|----------|
-| SEC-001 | 2.2 Security | 7 of 15 AJAX handlers lack `current_user_can()` checks | `ajax-handler.php` (7 locations) |
-| SEC-002 | 2.2 Security | 1 AJAX handler lacks both nonce and capability check | `ajax-handler.php:318` |
-| SEC-003 | 2.2 Security | Log data injected into JavaScript context without escaping | `dashboard-logs-tab.php` |
+| SEC-001 | 2.2 Security | Missing nonce and capability check on `torob_test_scraper_ajax` | `admin/ajax-handler.php:531–545` |
+| SEC-002 | 2.2 Security | Stored XSS via "Load More" JS — HTML attribute/DOM injection | `admin/dashboard-logs-tab.php:100–128` |
+| SEC-003 | 2.2 Security | 6 AJAX handlers missing `current_user_can()` | `admin/ajax-handler.php:548,595,675,768,783,798` |
 | BL-01 | 2.3 Business Logic | Apply paths do not fall back to global `torob_scraper_competitive_discount` option; display paths do | `functions-cron.php`, `ajax-handler.php` vs. display paths |
 | BL-02 | 2.3 Business Logic | Meta-box display uses inverted guard logic vs. apply paths | `meta-box.php` lines 68–71, 95–99 |
 | BL-03 | 2.3 Business Logic | Dashboard table guard for variable products compares `cheapest` against parent's `get_regular_price()` | `dashboard-products-table.php:351` |
@@ -74,11 +74,12 @@ The Ani Torob Scraper plugin underwent a comprehensive 6-stage technical audit c
 
 ### 4.1 Deduplication Methodology
 
-Each finding ID (SEC-xxx, BL-xx, H-xx, INT-xx, COMPAT-xx, P-xx) represents a **unique finding** with its own description, evidence, and recommendation within its respective stage report. Cross-stage references document **related findings** that observe the same underlying issue from different angles (security vs. performance vs. integration), but they are **not duplicates** because:
+Each finding ID (SEC-xxx, BL-xx, H-xx, INT-xx, COMPAT-xx, P-xx) represents a **unique finding** with its own description, evidence, and recommendation within its respective stage report.
 
-1. Each finding has a unique identifier and stage-specific description.
-2. Each finding has stage-specific evidence and recommendations.
-3. Remediation of one finding does not automatically resolve the others (e.g., fixing the security aspect of an unauthenticated handler does not fix the performance aspect of the same code path).
+**Related findings vs. actual duplicates:**
+
+- **Related findings** observe the same underlying code from different audit perspectives (security, business logic, performance, integration). They are distinct because they have: (a) different evidence (different code paths or different aspects of the same code), (b) different impact (e.g., a security vulnerability vs. a performance degradation in the same function), and (c) different remediation requirements (e.g., adding a capability check vs. adding batch limits). Example: SEC-014 (unauthenticated POST handler — security) and INT-09 (direct write to Navasan meta keys — integration) both concern `dashboard-page.php` but require different fixes.
+- **Actual duplicates** would be two findings with identical evidence, identical impact, and identical remediation. No such duplicates exist across the 83 findings. Where two findings share the same code location, they differ in at least one of: scope (which code path or which aspect), impact (security vs. performance vs. correctness), or remediation (what must be changed to resolve the finding).
 
 **No findings were deduplicated.** The total unique findings is the sum of all findings across all stages: 14 + 15 + 11 + 21 + 22 = **83**.
 
@@ -89,7 +90,7 @@ The following table maps findings that span multiple audit stages. These are fin
 | Theme | Security | Business Logic | Hooks/Cron | Integrations | Perf/Quality |
 |-------|----------|---------------|------------|--------------|--------------|
 | Unauthenticated POST handler | SEC-014 | — | — | INT-09 | — |
-| Missing capability checks | SEC-001, SEC-002 | — | H-02 (missing handlers) | — | — |
+| Missing capability checks | SEC-001, SEC-003 | — | — | — | — |
 | Pricing formula duplication | — | BL-01 through BL-15 | — | — | P-02, P-03 |
 | Currency rate sourcing | — | BL-05 | — | INT-04 | P-02 |
 | Legacy cron dead code | — | BL-11 | H-01 | — | P-13 |
@@ -100,11 +101,11 @@ The following table maps findings that span multiple audit stages. These are fin
 | Navasan plugin detection | — | — | — | INT-01, INT-02, INT-03 | — |
 | Log file location | SEC-006 | — | — | — | P-22 |
 | Input sanitization gaps | SEC-009 | — | — | — | P-17, P-18 |
-| `min-prices.php` loading | — | — | — | COMPAT-10 | P-02 (A1) |
+| `min-prices.php` loading | — | — | — | COMPAT-10 | — |
 | Duplicate function definitions | — | — | — | — | P-01 |
-| Malformed HTML | SEC-008 | — | — | — | P-04 |
+| Malformed HTML | — | — | — | — | P-04 |
 | Debug mode inconsistency | — | — | — | — | P-05 |
-| `ajaxurl` global usage | — | — | H-02 | — | P-19, P-20 |
+| `ajaxurl` global usage | — | — | — | — | P-19, P-20 |
 | No `LOCK_EX` on file writes | — | — | — | — | P-10 |
 | Unregistered options | — | — | — | — | P-14 |
 | No version declarations | — | — | — | COMPAT-01, COMPAT-03 | — |
@@ -112,21 +113,20 @@ The following table maps findings that span multiple audit stages. These are fin
 | All WC API usage stable | — | — | — | COMPAT-04 | — |
 | All WP API usage standard | — | — | — | COMPAT-05 | — |
 | `get_available_variations()` performance | — | — | — | COMPAT-06 | P-06, P-07 |
-| Global admin footer modification | — | — | — | COMPAT-07 | P-22 |
+| Global admin footer modification | — | — | — | COMPAT-07 | — |
 | jQuery dependency | — | — | — | COMPAT-08 | — |
 | No `woocommerce_product_set_price` hook | — | — | — | COMPAT-09 | — |
 | Toman-only works without Navasan | — | — | — | INT-10 | — |
-| Currency price bypasses WC API | — | BL-06, BL-07 | — | INT-06 | — |
-| Reciprocal metadata dependency | — | — | — | INT-08 | — |
-| Main Navasan encrypted | — | — | — | INT-11 | — |
+| Currency price bypasses WC API | — | BL-07 | — | INT-06 | — |
+| Reciprocal metadata dependency | — | — | — | INT-02 | — |
+| Main Navasan encrypted | — | — | — | INT-02 | — |
 | Navasan Lite compatibility confirmed | — | — | — | INT-02 | — |
 | No `wp_http_validate_url()` | SEC-012 | — | — | — | — |
-| SSRF surface | SEC-011 | — | — | — | — |
+| SSRF surface | SEC-008 | — | — | — | — |
 | Filesystem risk | SEC-006 | — | — | — | P-22 |
 | CSRF exposure | SEC-004, SEC-005 | — | — | — | — |
-| Output escaping gaps | SEC-003, SEC-007, SEC-008 | — | — | — | P-04 |
+| Output escaping gaps | SEC-007, SEC-011 | — | — | — | — |
 | No SQL injection | SEC-010 | — | — | — | — |
-| No `declare(strict_types=1)` | — | — | — | COMPAT-04 | — |
 | PHP 7.0+ minimum | — | — | — | COMPAT-03 | — |
 | No `Requires at least` | — | — | — | COMPAT-01 | — |
 | No `WC requires at least` | — | — | — | COMPAT-01 | — |
@@ -143,16 +143,16 @@ Findings are grouped into 4 priority tiers based on severity, exploitability, an
 
 | # | Finding | Action | Effort |
 |---|---------|--------|--------|
-| 1 | SEC-014 | Add `current_user_can('manage_woocommerce')` + nonce check to the POST handler in `dashboard-page.php`. Move the handler inside an `if (isset($_POST['torob_scraper_nonce']))` block. | Small |
-| 2 | SEC-001 | Add `current_user_can('manage_woocommerce')` to all 7 AJAX handlers that lack it. | Small |
-| 3 | SEC-002 | Add both nonce and capability check to the `torob_scraper_add_to_scrap_list` handler. | Small |
+| 1 | SEC-014 | Add `is_admin()` + `check_admin_referer('torob-scraper-dashboard', 'nonce')` + `current_user_can('manage_options')` to the POST handler in `dashboard-page.php`. | Small |
+| 2 | SEC-001 | Add `check_ajax_referer('torob-scraper-nonce', 'nonce')` + `current_user_can('manage_options')` to the `torob_test_scraper_ajax` handler. | Small |
+| 3 | SEC-002 | Replace innerHTML template in "Load More" JS with DOM API (`document.createElement()`, `.textContent`) or render all logs server-side with `esc_html()`/`esc_url()`. | Small |
 
 ### Tier 2 — High Priority (Security High + Functional)
 
 | # | Finding | Action | Effort |
 |---|---------|--------|--------|
-| 4 | SEC-003 | Escape log data with `esc_js()` before injecting into JavaScript context. | Small |
-| 5 | SEC-004 | Add `esc_attr()` to crawler service fields in `dashboard-crawler-tab.php`. | Small |
+| 4 | SEC-003 | Add `current_user_can('manage_options')` to the 6 AJAX handlers (lines 548, 595, 675, 768, 783, 798). | Small |
+| 5 | SEC-004 | Add `check_ajax_referer('torob_cron_nonce', 'nonce')` to the `torob_scraper_delete_cron_job` handler. | Small |
 | 6 | H-01 | Either hook `torob_scraper_run_auto_update()` to `torob_scraper_cron_event` or remove the legacy cron scheduling. | Small |
 | 7 | H-02 | Either implement the 5 missing AJAX handlers or remove the dead JavaScript code. | Medium |
 | 8 | H-03 | Replace `sleep(10)` with a non-blocking approach (e.g., chunked processing with `wp_schedule_single_event`). | Medium |
@@ -229,12 +229,12 @@ The plugin header lacks `Requires at least`, `WC requires at least`, `WC tested 
 ### 7.1 Immediate Actions (Before Production Use)
 
 1. **Fix the unauthenticated POST handler** (SEC-014). This is a security vulnerability that could allow any visitor to modify product prices.
-2. **Add capability checks to all AJAX handlers** (SEC-001, SEC-002).
+2. **Add capability checks to all AJAX handlers** (SEC-001, SEC-003).
 3. **Resolve the legacy cron issue** (H-01). Either hook the callback or remove the scheduling.
 
 ### 7.2 Short-Term Actions (Next Sprint)
 
-4. **Fix output escaping gaps** (SEC-003, SEC-004).
+4. **Fix output escaping gaps** (SEC-007, SEC-011).
 5. **Implement or remove the 5 missing AJAX handlers** (H-02).
 6. **Replace `sleep(10)` with non-blocking approach** (H-03).
 7. **Add batch limits to HTTP call loops** (P-12, P-13).
