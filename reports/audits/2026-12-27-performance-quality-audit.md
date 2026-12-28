@@ -14,14 +14,14 @@ This audit identifies **22 performance and code-quality findings** (P-01 through
 
 | # | Finding | Severity |
 |---|---------|----------|
-| P-01 | `torob_scraper_get_variable_product_price()` is defined in **two files** with different behavior — the `dashboard-page.php` version (line 240) lacks the `display_regular_price > 0` check present in the `dashboard-products-table.php` version (line 23). The `dashboard-page.php` version is loaded first (via `require_once` at bootstrap line 20), so the `dashboard-products-table.php` version is **never executed** due to its `function_exists` guard. | High |
+| P-01 | `torob_scraper_get_variable_product_price()` is defined in **two files** with different behavior — the `dashboard-page.php` version (line 240) lacks the `display_regular_price > 0` check present in the `dashboard-products-table.php` version (line 23). The `dashboard-page.php` version is loaded first (via `require_once` at bootstrap line 20), so the `dashboard-products-table.php` version is **never executed** due to its `function_exists` guard. | Medium |
 | P-02 | The currency rate reading block (`_mnswmc_currency_id` → `_mnswmc_currency_value` → `_mnswmc_rate` fallback) is **duplicated in 8 locations** across 6 files with no shared helper function. | Medium |
 | P-03 | The `is_currency_based` + `currency_id` + `rate` + `price_in_currency` apply block is **duplicated in 6 apply paths** with identical logic. | Medium |
 | P-04 | `dashboard-products-table.php` contains **malformed HTML**: a duplicate `<form>` tag (lines 143, 149), a duplicate `#torob-price-type-filter` select (lines 192, 264), a duplicate `#torob-list-products-ul` (lines 825, 832), a duplicate `#torob-select-all` handler (lines 517, 851), and an orphaned `</p>` (line 588). | Medium |
 | P-05 | `torob_scraper_debug_mode` is checked with **three different truthiness patterns**: `(bool) get_option(...)` (scraper.php:171), `get_option(...) === 'yes'` (scraper.php:204), and `get_option(..., false)` (scraper.php:19). The value `'1'` is truthy under `(bool)` but fails `=== 'yes'`. | Medium |
-| P-06 | `dashboard-products-table.php` sort callback (lines 120–131) calls `wc_get_product()` for **each product in each comparison**, creating an O(n²) query pattern. With 50 products, this can generate up to ~2,500 product loads. | High |
+| P-06 | `dashboard-products-table.php` sort callback (lines 120–131) calls `wc_get_product()` for **each product in each comparison**. `usort()` performs O(n log n) comparisons; with 50 products, approximately 564 `wc_get_product()` function calls are made. WordPress object caching limits actual database queries to the number of unique products. | Medium |
 | P-07 | `wcpm_get_price_type()` is called **twice per product** in the table rendering loop (lines 385 and 414), each call loading the product and iterating all children for variable products. | Medium |
-| P-08 | `dashboard-products-table.php` table rendering (lines 335–511) makes **5–15+ `get_post_meta()` calls per product** and for variable products, iterates all children calling `wc_get_product()` and `get_post_meta()` for each. With 50 products, this generates hundreds of individual meta queries. | High |
+| P-08 | `dashboard-products-table.php` table rendering (lines 335–511) makes **5–15+ `get_post_meta()` calls per product** and for variable products, iterates all children calling `wc_get_product()` and `get_post_meta()` for each. This is a repeated metadata access pattern (N+1) that prevents batch loading. Actual database query count depends on WordPress metadata and object caching state. | Medium |
 | P-09 | `dashboard.js` `processBulkQueue()` (lines 110–127) processes products **sequentially** with `await` — each product makes a separate AJAX request. For 50 products, this is 50 sequential HTTP round-trips. | Medium |
 | P-10 | No `LOCK_EX` flag on any of the **14 `file_put_contents()` calls** in `scraper.php`. Concurrent cron jobs or AJAX requests can interleave writes, corrupting log files. | Medium |
 | P-11 | Log trimming in `scraper.php` (lines 112–118, 157–163) reads the **entire log file into memory**, slices it, and rewrites it — a non-atomic operation that can lose data if interrupted. | Low |
@@ -41,9 +41,9 @@ This audit identifies **22 performance and code-quality findings** (P-01 through
 
 | Severity | Count |
 |----------|-------|
-| High | 5 |
-| Medium | 10 |
-| Low | 5 |
+| High | 2 |
+| Medium | 12 |
+| Low | 6 |
 | Informational | 2 |
 
 ---
@@ -122,18 +122,22 @@ The bootstrap file `torob-scraper.php` loads files in the following order:
 
 ### 3.3 Findings
 
-**P-01: Duplicate function definition with different behavior** `[STATIC CODE EVIDENCE]` — **High**
+**P-01: Duplicate function definition with different behavior** `[STATIC CODE EVIDENCE]` — **Medium**
 
 `torob_scraper_get_variable_product_price()` is defined in two files:
 
-| File | Line | Behavior |
-|------|------|----------|
-| `dashboard-page.php` | 240–258 | Returns `display_regular_price` if `> 0`, else `regular_price` if `> 0`, else `0` |
-| `dashboard-products-table.php` | 5–28 | Returns `display_regular_price` if `> 0`, else `regular_price` if `> 0`, else `0` — **identical logic** |
+| File | Line | Non-variable return | Default variation match condition |
+|------|------|---------------------|-----------------------------------|
+| `dashboard-page.php` | 240–274 | `return 0` | `$match && $variation['is_in_stock']` |
+| `dashboard-products-table.php` | 5–43 | `return (float) $product->get_regular_price()` | `$match && $variation['is_in_stock'] && $variation['display_regular_price'] > 0` |
 
-The `dashboard-products-table.php` version is wrapped in `if (!function_exists('torob_scraper_get_variable_product_price'))` (line 4). Since `dashboard-page.php` is loaded first (bootstrap line 20), the `dashboard-products-table.php` version is **never executed**. This is dead code.
+The implementations differ in two ways:
+1. **Non-variable product return:** The `dashboard-page.php` version returns `0`; the `dashboard-products-table.php` version returns the product's regular price.
+2. **Default variation match:** The `dashboard-page.php` version does not check `display_regular_price > 0`, so a zero-price in-stock variation could be selected as the "default."
 
-**Impact:** If the `dashboard-page.php` version is ever modified without updating the `dashboard-products-table.php` version, the two will diverge silently. The `function_exists` guard masks the duplication.
+The `dashboard-products-table.php` version is wrapped in `if (!function_exists('torob_scraper_get_variable_product_price'))` (line 5). Since `dashboard-page.php` is loaded first (bootstrap line 20), the `dashboard-products-table.php` version is **never executed**. This is dead code.
+
+**Impact:** The active version (`dashboard-page.php`) could return a zero-price variation as the default price for variable products. The dead code creates maintenance risk: a developer modifying the `dashboard-products-table.php` version would have no effect. The `function_exists` guard masks the duplication.
 
 **P-02: `min-prices.php` loading inconsistency** `[STATIC CODE EVIDENCE]` — **Medium**
 
@@ -368,7 +372,7 @@ None of the plugin's options are registered via `register_setting()`. All are sa
 
 ### 8.1 N+1 Query Patterns
 
-**P-06: O(n²) sort callback in `dashboard-products-table.php`** `[STATIC CODE EVIDENCE]` — **High**
+**P-06: O(n log n) sort callback with repeated `wc_get_product()` calls** `[STATIC CODE EVIDENCE]` — **Medium**
 
 Lines 120–131:
 ```php
@@ -379,33 +383,32 @@ usort($products, function($a, $b) {
 });
 ```
 
-The `usort` callback calls `wc_get_product()` for **each product in each comparison**. For n products, `usort` performs O(n log n) comparisons, and each comparison loads 2 products. With 50 products, this generates approximately 50 × log₂(50) × 2 ≈ 600 `wc_get_product()` calls.
+The `usort` callback calls `wc_get_product()` for **each product in each comparison**. `usort()` performs O(n log n) comparisons. For n=50 products, this is approximately 50 × log₂(50) ≈ 282 comparisons, generating ~564 `wc_get_product()` function calls (2 per comparison).
 
-**Impact:** Significant database load on every page load of the products tab.
+**Caching note:** `wc_get_product()` uses the WordPress object cache. The first call for each unique product may issue a database query, but subsequent calls for the same product are served from cache. The actual number of database queries is therefore bounded by the number of unique products (≤50), not the number of function calls. The performance concern is the redundant function call overhead, not an unbounded query count.
+
+**Impact:** Moderate function call overhead on every page load of the products tab when sorting by price difference. The object cache mitigates the database impact.
 
 **Recommendation:** Pre-load all products into an array before sorting, or use a custom SQL `ORDER BY` clause.
 
-**P-08: N+1 meta queries in table rendering** `[STATIC CODE EVIDENCE]` — **High**
+**P-08: Repeated metadata access pattern (N+1) in table rendering** `[STATIC CODE EVIDENCE]` — **Medium**
 
-Lines 335–511: For each of the 50 products in the table:
-1. `wc_get_product($product_id)` — 1 query
-2. `get_post_meta($product_id, '_torob_scraper_link', true)` — 1 query
-3. `get_post_meta($product_id, '_torob_scraper_cheapest_price', true)` — 1 query
-4. `get_post_meta($product_id, '_torob_scraper_min_price', true)` — 1 query
-5. `get_post_meta($product_id, '_torob_scraper_discount', true)` — 1 query
-6. `get_post_meta($product_id, '_torob_price_type', true)` — 1 query
-7. `get_post_meta($product_id, '_mnswmc_active', true)` — 1 query
-8. `get_post_meta($product_id, '_mnswmc_currency_id', true)` — 1 query
-9. `get_post_meta($product_id, '_mnswmc_currency_value', true)` — 1 query
-10. For variable products: `get_children($product_id)` — 1 query
-11. For each child: `wc_get_product($child_id)` + `get_post_meta()` × 5 — 6 queries per child
+Lines 335–511: For each product in the table, the code calls:
+1. `wc_get_product($product_id)` — loads the product object
+2. `get_post_meta($product_id, '_torob_scraper_link', true)`
+3. `get_post_meta($product_id, '_torob_scraper_cheapest_price', true)`
+4. `get_post_meta($product_id, '_torob_scraper_min_price', true)`
+5. `get_post_meta($product_id, '_torob_scraper_discount', true)`
+6. `get_post_meta($product_id, '_torob_price_type', true)`
+7. `get_post_meta($product_id, '_mnswmc_active', true)`
+8. `get_post_meta($product_id, '_mnswmc_currency_id', true)`
+9. `get_post_meta($product_id, '_mnswmc_currency_value', true)`
+10. For variable products: `get_children($product_id)`
+11. For each child: `wc_get_product($child_id)` + multiple `get_post_meta()` calls
 
-With 50 products (25 simple, 25 variable with 10 variations each):
-- Simple products: 25 × 9 = 225 queries
-- Variable products: 25 × (9 + 1 + 10 × 6) = 25 × 70 = 1,750 queries
-- **Total: ~1,975 individual database queries**
+**Caching note:** WordPress `get_post_meta()` uses the metadata cache. After the first call for a given post ID, subsequent calls for the same post are served from the in-memory cache without additional database queries. Similarly, `wc_get_product()` uses the object cache. The actual number of database queries depends on the cache state and cannot be determined from static code inspection alone.
 
-**Impact:** The products tab makes approximately 2,000 database queries per page load. This is the single largest performance bottleneck in the plugin.
+**Impact:** The code pattern is a repeated metadata access (N+1) that prevents batch loading. While caching mitigates the database impact, the pattern is inefficient and scales poorly with the number of products and variations. For stores with many products and variations, the function call overhead and memory usage from loading all product objects and metadata individually is a significant concern.
 
 **Recommendation:** Use `get_posts()` with `meta_key`/`meta_value` filters to batch-load meta, or use a single `WP_Query` with `meta_query` to fetch all needed meta in one query.
 
@@ -609,22 +612,20 @@ This is a security concern (documented in Stage 2.2) and a code-quality concern:
 - Log files are written to a directory that may not be writable on all hosting environments
 - Log files are not excluded from version control (they are in the repository)
 
-**Recommendation:** Move log files to `wp_upload_dir()` or `sys_get_temp_dir()`.
-
 ---
 
 ## 11. Consolidated Findings Table
 
 | ID | Area | Finding | File:Line | Severity |
 |----|------|---------|-----------|----------|
-| P-01 | A1 | Duplicate `torob_scraper_get_variable_product_price()` definition | `dashboard-page.php:240`, `dashboard-products-table.php:5` | High |
+| P-01 | A1 | Duplicate `torob_scraper_get_variable_product_price()` definition with different behavior | `dashboard-page.php:240`, `dashboard-products-table.php:5` | Medium |
 | P-02 | A2 | Currency rate reading block duplicated in 8 locations | 6 files, 8 locations | Medium |
 | P-03 | A2 | Currency apply block duplicated in 6 apply paths | `functions-cron.php`, `ajax-handler.php` | Medium |
 | P-04 | A4 | Malformed HTML: duplicate forms, selects, ULs, handlers | `dashboard-products-table.php` (6 locations) | Medium |
 | P-05 | A5 | `torob_scraper_debug_mode` checked with 3 different patterns | `scraper.php:19,171,204` | Medium |
-| P-06 | A6 | O(n²) sort callback with `wc_get_product()` | `dashboard-products-table.php:120–131` | High |
+| P-06 | A6 | O(n log n) sort callback with repeated `wc_get_product()` calls | `dashboard-products-table.php:120–131` | Medium |
 | P-07 | A3/A6 | `wcpm_get_price_type()` called twice per product | `dashboard-products-table.php:385,414` | Medium |
-| P-08 | A6 | N+1 meta queries in table rendering (~2,000 queries) | `dashboard-products-table.php:335–511` | High |
+| P-08 | A6 | Repeated metadata access pattern (N+1) in table rendering | `dashboard-products-table.php:335–511` | Medium |
 | P-09 | A7 | Sequential AJAX in `dashboard.js` bulk operations | `dashboard.js:110–127` | Medium |
 | P-10 | A8 | No `LOCK_EX` on 14 `file_put_contents()` calls | `scraper.php` (14 locations) | Medium |
 | P-11 | A8 | Non-atomic log trimming | `scraper.php:112–118,157–163` | Low |
@@ -644,9 +645,9 @@ This is a security concern (documented in Stage 2.2) and a code-quality concern:
 
 | Severity | Count | IDs |
 |----------|-------|-----|
-| High | 5 | P-01, P-06, P-08, P-12, P-13 |
-| Medium | 10 | P-02, P-03, P-04, P-05, P-07, P-09, P-10, P-19, P-20 |
-| Low | 5 | P-11, P-14, P-17, P-18, P-21, P-22 |
+| High | 2 | P-12, P-13 |
+| Medium | 12 | P-01, P-02, P-03, P-04, P-05, P-06, P-07, P-08, P-09, P-10, P-19, P-20 |
+| Low | 6 | P-11, P-14, P-17, P-18, P-21, P-22 |
 | Informational | 2 | P-15, P-16 |
 
 ---
