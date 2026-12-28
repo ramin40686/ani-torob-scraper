@@ -1,10 +1,10 @@
 # Stage 2.5 — Integrations & Compatibility Audit
 
-**Date:** 2026-12-27
+**Date:** 2026-12-27 (initial) / 2026-12-28 (evidence review with Navasan/Navasan Lite source)
 **Branch:** `chore/technical-audit-roadmap`
-**HEAD:** `9a0a134`
+**HEAD:** `9a0a134` (source-code baseline)
 **Scope:** Navasan/Navasan Lite integration behavior and WordPress/WooCommerce/PHP compatibility of the Ani Torob Scraper plugin.
-**Method:** Static code reading of all 17 PHP source files and 2 JS files. Cross-referenced with Stage 2.2 (Security), 2.3 (Business Logic), and 2.4 (Hooks/API/Cron) audit reports. No log file contents inspected. No live-site testing.
+**Method:** Static code reading of all 17 PHP source files and 2 JS files. Cross-referenced with Stage 2.2 (Security), 2.3 (Business Logic), and 2.4 (Hooks/API/Cron) audit reports. Navasan (v7.12.0) and Navasan Lite (v1.2.4) source archives inspected on 2026-12-28. No log file contents inspected. No live-site testing.
 
 ---
 
@@ -15,12 +15,14 @@ The plugin integrates with Navasan (mnswmc) currency plugin through **direct pos
 **Key findings:**
 
 - **No plugin detection:** The plugin never calls `is_plugin_active()`, `file_exists()`, or `plugin_basename()` to detect Navasan/Navasan Lite. It assumes the `mnswmc` post type and `_mnswmc_*` meta keys exist if they are present in the database.
-- **No distinct Navasan Lite handling:** Zero source-code references to Navasan Lite identifiers. Both plugins are treated identically through the shared `mnswmc` namespace.
+- **Navasan Lite compatibility confirmed:** Source inspection (2026-12-28) confirms Navasan Lite uses the identical CPT (`mnswmc`) and meta key contract. The two plugins are mutually exclusive (only one can be active).
+- **Bidirectional dependency discovered:** Navasan Lite directly reads and writes Torob Scraper's `_torob_scraper_min_price` and `_torob_scraper_min_price_currency` meta keys during its repricing process.
 - **Toman-only operation works without Navasan:** The Toman pricing path is fully independent of the currency plugin.
-- **Currency price application bypasses WooCommerce API:** For currency products, the plugin writes `_mnswmc_regular_price` directly via `update_post_meta()` without calling `set_regular_price()` or `save()`.
+- **Currency price application bypasses WooCommerce API:** For currency products, the plugin writes `_mnswmc_regular_price` directly via `update_post_meta()` without calling `set_regular_price()` or `save()`. Navasan Lite's downstream repricing compensates with proper WC API usage.
 - **No version declarations:** The plugin header lacks `Requires at least`, `WC requires at least`, `WC tested up to`, and `Requires PHP`.
 - **No HPOS declaration:** Not directly relevant (product-only plugin) but WooCommerce's compatibility checker will flag it as untested.
 - **All WooCommerce API usage is stable:** No deprecated methods found.
+- **Main Navasan's product integration is encrypted:** `WooCommerce.php`, `Helpers.php`, and `Settings.php` are ionCube-protected. The Toman sync mechanism for main Navasan remains `[UNVERIFIED]`.
 
 | Severity | INT Findings | COMPAT Findings |
 |----------|:------------:|:---------------:|
@@ -49,10 +51,10 @@ The plugin integrates with Navasan (mnswmc) currency plugin through **direct pos
 
 ### 2.2 Out of Scope
 
-- Navasan/Navasan Lite source code (not available in this workspace)
 - Live-site testing
 - Log file contents (project rule: absolute restriction)
 - Third-party proxy service behavior
+- Main Navasan's encrypted WooCommerce integration (`WooCommerce.php`, `Helpers.php`, `Settings.php` are ionCube-protected)
 
 ### 2.3 Evidence Standard
 
@@ -128,6 +130,75 @@ if ($is_currency_based && $rate > 0) {
 ```
 
 
+### 3.4 Verified Integration Contracts (Source-Code Evidence)
+
+**Evidence source:** Owner-provided plugin archives inspected on 2026-12-28.
+
+#### Navasan (MNS Navasan v7.12.0)
+
+| Attribute | Value |
+|-----------|-------|
+| Plugin file | `mns-woocommerce-rate-based-products/mns-woocommerce-rate-based-products.php` |
+| Author | Hooman Mansuri |
+| CPT | `mnswmc` (Currency), `mnswmc-formula` (Formula), `mnswmc-chart` (Chart) |
+| Text Domain | `mnswmc` |
+| DB Prefix | `mnswmc` |
+| Namespace | `MNS\Navasan\Includes` |
+| WC requires at least | 7.0.0 |
+| WC tested up to | 8.6.0 |
+| Requires PHP | 7.4.0 |
+
+**Readable files:** Main file, `Core.php`, `PostTypes.php`, `MetaBoxes.php`, `Options.php`, `Autoloader.php`, `Requirements.php`, all rate webservice classes.
+
+**Encrypted (ionCube) files:** `WooCommerce.php` (product price integration), `Helpers.php` (utility functions), `Settings.php` (admin settings). The product-price handling logic is **not inspectable**.
+
+**Currency meta keys (on `mnswmc` posts, from `MetaBoxes.php`):** `_mnswmc_currency_value`, `_mnswmc_currency_rate_symbol`, `_mnswmc_currency_calculation_type`, `_mnswmc_currency_formula_text`, `_mnswmc_currency_profit`, `_mnswmc_currency_fee`, `_mnswmc_currency_ratio`, `_mnswmc_currency_fixed`, `_mnswmc_currency_update_type`, `_mnswmc_currency_relation`, `_mnswmc_currency_connection`, `_mnswmc_currency_operation`, `_mnswmc_currency_calculation_order`, `_mnswmc_currency_lowest_rate`, `_mnswmc_currency_round_value`, `_mnswmc_currency_round_type`, `_mnswmc_currency_round_side`.
+
+**Product meta keys:** The product-level meta keys (`_mnswmc_active`, `_mnswmc_currency_id`, `_mnswmc_regular_price`, `_mnswmc_dependence_type`) are handled in the encrypted `WooCommerce.php`. Their existence and naming are **confirmed by Navasan Lite** (which documents the same contract) and by Torob Scraper's own usage.
+
+**HPOS declaration:** Not visible in readable files. May exist in encrypted `WooCommerce.php`. `[UNVERIFIED]`
+
+#### Navasan Lite (Ani Navasan Lite v1.2.4)
+
+| Attribute | Value |
+|-----------|-------|
+| Plugin file | `ani-navasan-lite/ani-navasan-lite.php` |
+| Author | ramin4068@gmail.com (same as Torob Scraper) |
+| CPT | `mnswmc` (Currency) — **same as main Navasan** |
+| Text Domain | `ani-navasan-lite` |
+| Requires PHP | 7.4 |
+| WC requires at least | 9.6.2 |
+| WC tested up to | 11.2.2 |
+| HPOS | `FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true)` on `before_woocommerce_init` |
+
+**All source files are readable.** No encryption.
+
+**Key architectural facts:**
+- **Mutual exclusion:** Navasan Lite deactivates itself if main Navasan is active.
+- **Migration on activation:** Migrates `_mnswmc_rate` → `_mnswmc_currency_value` and `_mnswmc_dependence_type` value `variable` → `advanced`.
+- **Currency rate source:** `_mnswmc_currency_value` (primary), `_mnswmc_rate` (fallback).
+- **Toman price calculation:** `price_tmn = round_to_thousand(price_currency × rate)` where `round_to_thousand()` rounds to nearest 1000 Toman.
+- **WooCommerce API usage:** `set_regular_price()`, `set_sale_price()`, `set_price()`, `save()`, `WC_Product_Variable::sync()`.
+- **Repricing system:** Batch processing with DB locks, checkpoints, watchdog cron, and retry logic. Triggered by `ani_navasan_lite_recalc_currency` action on rate change.
+- **WooCommerce hooks used:** `woocommerce_product_options_pricing`, `woocommerce_admin_process_product_object`, `woocommerce_product_after_variable_attributes`, `woocommerce_save_product_variation`, `save_post_product`, `save_post_mnswmc`.
+
+**Product meta keys (confirmed identical to main Navasan contract):**
+
+| Meta Key | Purpose |
+|----------|---------|
+| `_mnswmc_active` | `'yes'`/`'no'` — currency product gate |
+| `_mnswmc_currency_id` | Post ID of the currency (`mnswmc`) |
+| `_mnswmc_regular_price` | Price in currency units (2 decimals) |
+| `_mnswmc_sale_price` | Sale price in currency units (2 decimals) |
+| `_mnswmc_dependence_type` | `'simple'` or `'advanced'` |
+
+**Torob Scraper meta keys (directly referenced by Navasan Lite):**
+
+| Meta Key | Direction | Context |
+|----------|-----------|---------|
+| `_torob_scraper_min_price` | Read + Write | `ani_navasan_reprice_product()` syncs Toman min price from currency |
+| `_torob_scraper_min_price_currency` | Read | Source for Toman min price calculation |
+
 ---
 
 ## 4. Integration Findings
@@ -153,7 +224,7 @@ if ($is_currency_based && $rate > 0) {
 - The `mnswmc` CPT exists, currencies are registered as posts.
 - The admin notice shows the first currency and its rate.
 - Currency products follow the expected code path within Torob Scraper: the currency price is calculated and written to `_mnswmc_regular_price`.
-- **Downstream processing by the currency plugin (Toman sync, price display, etc.) is `[UNVERIFIED]`** — Navasan source code was not available for this audit.
+- **Downstream processing by the currency plugin:** Navasan Lite's repricing system (`ani_navasan_reprice_product()`) reads `_mnswmc_regular_price`, calculates the Toman price, and uses `set_regular_price()` + `save()` to update the product. This is **verified** from Navasan Lite source. For main Navasan, the Toman sync mechanism is `[UNVERIFIED]` (encrypted code).
 
 **Impact:** The plugin cannot distinguish between "Navasan is not installed" and "Navasan is installed but no currencies are registered." In the first case, writing to `_mnswmc_regular_price` is a no-op (no plugin will process it), but the Toman price is also not updated — the product is in a **limbo state** where neither price is maintained.
 
@@ -173,14 +244,20 @@ if ($is_currency_based && $rate > 0) {
 
 **Evidence:** A regex search for `navasan_lite`, `navasan-lite`, `ani-navasan-lite`, `نوسان لایت`, and `Navasan Lite` across all source files returns **zero hits**. The only references to Navasan Lite are in documentation files (`clinerules/project-rules.md`, `PROJECT-ROADMAP.md`).
 
-**Analysis:** Per decision P03, Navasan and Navasan Lite are alternative integrations. The plugin's code is compatible with both **if and only if** they share the same:
-- Post type: `mnswmc`
-- Meta keys: `_mnswmc_active`, `_mnswmc_currency_id`, `_mnswmc_currency_value`, `_mnswmc_regular_price`, `_mnswmc_dependence_type`
-- Option: `mnswmc_currency_rates`
+**Analysis (updated 2026-12-28 with source evidence):** Navasan Lite source code has been inspected. It uses the **exact same** CPT (`mnswmc`) and **exact same** product meta keys (`_mnswmc_active`, `_mnswmc_currency_id`, `_mnswmc_currency_value`, `_mnswmc_regular_price`, `_mnswmc_dependence_type`) as the main Navasan. The compatibility contract is **confirmed** — Torob Scraper's integration works with both plugins through the shared namespace.
 
-**Risk:** If Navasan Lite uses different identifiers (e.g., a different post type or meta key prefix), the integration will silently break. The plugin will not detect the mismatch — it will simply find no `mnswmc` posts and display the "no currency" warning.
+**Differences between Navasan and Navasan Lite that affect Torob Scraper:**
 
-**Status:** `[UNVERIFIED]` — Navasan Lite source code is not available in this workspace. Compatibility must be verified by inspecting Navasan Lite's source or by live testing.
+| Difference | Impact on Torob Scraper |
+|-----------|------------------------|
+| Navasan Lite adds `_mnswmc_sale_price` | No impact — Torob Scraper does not use this key |
+| Navasan Lite rounds Toman prices to nearest 1000 | No impact — Torob Scraper writes currency price, not Toman |
+| Navasan Lite directly reads/writes `_torob_scraper_min_price` and `_torob_scraper_min_price_currency` | **Bidirectional dependency** — Navasan Lite syncs Torob Scraper's Toman min price from the currency min price on rate changes |
+| Navasan Lite fires `ani_navasan_lite_recalc_currency` on rate change | Torob Scraper does not listen for this action (see INT-11) |
+| Navasan Lite has mutual exclusion with main Navasan | No impact — only one can be active at a time |
+| Main Navasan's product integration is ionCube-encrypted | `[UNVERIFIED]` — cannot confirm main Navasan's Toman sync mechanism |
+
+**Residual risk:** The plugin does not detect which specific currency plugin is active. If a future version of either plugin changes the meta key contract, the integration will silently break. The current contract match is verified for the specific versions inspected (Navasan v7.12.0, Navasan Lite v1.2.4).
 
 **Recommendation:** Document the exact meta key contract that both Navasan and Navasan Lite must fulfill. Add a compatibility check that verifies the expected post type and meta keys exist when the plugin is activated.
 
@@ -286,7 +363,9 @@ It does **not** call:
 1. **WooCommerce price cache is not invalidated.** If WooCommerce or a caching plugin caches product prices, the cached Toman price remains stale.
 2. **No `woocommerce_product_set_price` hook fires.** Other plugins that listen for price changes are not notified.
 3. **No production log entry.** Currency price changes are invisible in the plugin's log (cross-reference BL-07).
-4. **Toman price is not updated.** By design (decision P03), the currency plugin is responsible for Toman sync. But if the currency plugin is not active, the Toman price becomes permanently stale.
+4. **Toman price is not updated by Torob Scraper.** By design (decision P03), the currency plugin is responsible for Toman sync.
+
+**Downstream verification (2026-12-28):** Navasan Lite's `ani_navasan_reprice_product()` function **does** use the proper WooCommerce API (`set_regular_price()`, `set_sale_price()`, `save()`) when it syncs the Toman price from the currency price. It also calls `WC_Product_Variable::sync()` for variation products. This confirms that the "bypass" in Torob Scraper is compensated by the downstream plugin's correct API usage. For main Navasan, the Toman sync mechanism is `[UNVERIFIED]` (encrypted code).
 
 **Recommendation:** This is by design per the integration contract. However, the absence of logging (point 3) should be addressed. At minimum, add a log entry for currency price changes.
 
@@ -363,7 +442,7 @@ delete_post_meta($product_id, '_mnswmc_active');
 
 **Analysis:** This is a direct write to another plugin's data model without going through Navasan's API (if one exists). If Navasan has validation, side effects, or hooks triggered by its meta changes, those are bypassed.
 
-**Mitigating factor:** The meta keys written match the `_mnswmc_*` namespace that Torob Scraper reads elsewhere in its code. The values are simple (`'yes'`, post ID, `'simple'`, float). Whether Navasan applies additional validation or side effects when these meta keys change is `[UNVERIFIED]` — Navasan source code was not available.
+**Mitigating factor (updated 2026-12-28):** Navasan Lite's own save handlers (`woocommerce_admin_process_product_object`, `woocommerce_save_product_variation`) write the **same** meta keys using the same direct `update_post_meta()` / `update_meta_data()` pattern. The direct write by Torob Scraper's POST handler is consistent with how Navasan Lite itself writes these keys. However, Navasan Lite's save handlers also trigger the Toman price recalculation (via `ani_navasan_reprice_queue()`), which Torob Scraper's POST handler does **not** do. This means a product whose currency price is changed via Torob Scraper's dashboard will not have its Toman price recalculated until the next rate change or manual repricing.
 
 **Note:** This handler is reachable without authentication (SEC-014). The integration concern is secondary to the security concern.
 
@@ -407,7 +486,9 @@ delete_post_meta($product_id, '_mnswmc_active');
 - Override the currency rate source.
 - Add validation before `_mnswmc_regular_price` is written.
 
-**Impact:** The integration is strictly one-directional: Torob Scraper writes to Navasan's meta, and Navasan is expected to handle the Toman sync autonomously. There is no mechanism for Navasan to provide feedback or override the behavior.
+**Downstream action (2026-12-28):** Navasan Lite fires `do_action('ani_navasan_lite_recalc_currency', $post_id, $stored)` when a currency rate is saved. Torob Scraper does not listen for this action. This means that when a rate changes, Navasan Lite recalculates all Toman prices for its products (including Torob Scraper's `_torob_scraper_min_price`), but Torob Scraper's stored currency prices (`_mnswmc_regular_price`) are not recalculated — they remain at the value last written by Torob Scraper's apply operation.
+
+**Impact:** The integration is **bidirectional** but **asymmetric**: Torob Scraper writes to Navasan's meta, and Navasan Lite reads Torob Scraper's meta and syncs Toman prices. However, there is no mechanism for either plugin to notify the other of changes. The rate-change recalculation is handled entirely by Navasan Lite's repricing system.
 
 
 ---
@@ -487,7 +568,7 @@ add_action(
     function() {
         if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
             \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
-                \Automattic\WooCommerce\Utilities\FeaturesUtil::FEATURE_CUSTOM_ORDERS,
+                'custom_order_tables',
                 __FILE__,
                 true
             );
@@ -497,6 +578,8 @@ add_action(
 ```
 
 This is the mechanism documented in the official WooCommerce HPOS recipe book: https://developer.woocommerce.com/docs/features/orders/high-performance-order-storage/recipe-book/
+
+The feature identifier `'custom_order_tables'` is confirmed by Navasan Lite's main file (`ani-navasan-lite.php`), which uses the identical declaration.
 
 **Note:** Declaring compatibility should only be done after confirming the plugin does not interact with order data in any way (including indirect interactions via hooks or filters). The static analysis above supports this conclusion, but a runtime verification is recommended before declaring compatibility in production.
 
@@ -694,7 +777,7 @@ These filters remove the WordPress footer text on **all admin pages**, not just 
 | ID | Severity | Finding | Location(s) |
 |----|----------|---------|-------------|
 | **INT-01** | **Medium** | No plugin detection for Navasan/Navasan Lite | All 17 PHP files (absence) |
-| **INT-02** | **Medium** | No distinct Navasan Lite handling. `[UNVERIFIED]` | All source files (absence) |
+| **INT-02** | **Medium** | No distinct Navasan Lite handling. Compatibility **confirmed** (2026-12-28) | All source files (absence) |
 | **INT-03** | **Medium** | Currency detection relies on single meta key without plugin-active guard | `functions-cron.php:45`, `ajax-handler.php:83` |
 | **INT-04** | **Medium** | Currency rate read from 3 different sources | `functions-cron.php:47`, `min-prices.php:10`, `variation-row-renderer.php:58-60` |
 | **INT-05** | **Medium** | Currency ID resolution inconsistent between apply and display paths | `functions-cron.php:46` vs. `variation-row-renderer.php:52-54` |
@@ -758,6 +841,9 @@ All findings in this audit are based on **static code reading** of the plugin so
 |---------------|-----------|
 | PHP source (17 files) | `torob-scraper.php`, `includes/functions-cron.php`, `includes/scraper.php`, `includes/updater.php`, `includes/meta-box.php`, `includes/pricing-helpers.php`, `includes/rest-api.php`, `includes/lists-post-type.php`, `includes/min-prices.php`, `admin/ajax-handler.php`, `admin/dashboard-page.php`, `admin/dashboard-crawler-tab.php`, `admin/dashboard-general-tab.php`, `admin/dashboard-help-tab.php`, `admin/dashboard-logs-tab.php`, `admin/dashboard-products-table.php`, `admin/variation-row-renderer.php` |
 | JS source (2 files) | `assets/js/admin-scripts.js`, `assets/js/dashboard.js` |
+| Navasan source (readable) | `mns-woocommerce-rate-based-products.php`, `includes/Admin/Core.php`, `includes/Admin/PostTypes.php`, `includes/Admin/MetaBoxes.php`, `includes/Admin/Options.php`, `includes/Autoloader.php`, `includes/Requirements.php` |
+| Navasan source (encrypted) | `includes/Admin/WooCommerce.php`, `includes/Helpers.php`, `includes/Admin/Settings.php` — ionCube-protected, not inspectable |
+| Navasan Lite source (all) | `ani-navasan-lite.php`, `includes/init.php`, `includes/functions.php`, `includes/repricing.php`, `includes/hooks.php`, `includes/currencies-cpt.php`, `includes/currencies-metabox.php`, `includes/ajax.php`, `admin/admin.php`, `admin/metabox.php` |
 | Cross-referenced audits | `reports/audits/2026-12-27-security-audit.md`, `reports/audits/2026-12-27-business-logic-audit.md`, `reports/audits/2026-12-27-hooks-api-cron-audit.md`, `reports/audits/2026-12-27-source-inventory.md` |
 | Grep verification | `is_plugin_active`, `file_exists.*plugin`, `plugin_basename`, `navasan_lite`, `navasan-lite`, `ani-navasan-lite`, `نوسان لایت`, `Navasan Lite`, `mnswmc`, `_mnswmc_`, `wc_get_product`, `set_regular_price`, `get_children`, `is_type`, `get_available_variations`, `get_default_attributes`, `wc_get_order`, `WC_Order`, `HPOS`, `Requires at least`, `WC requires at least`, `WC tested up to`, `Requires PHP` |
 
@@ -780,5 +866,7 @@ All findings in this audit are based on **static code reading** of the plugin so
 | WooCommerce API inventory complete | ✅ Verified by reading all `wc_get_product` / `WC_Product` method calls |
 | PHP version inference | ✅ Verified by scanning for version-specific syntax |
 | HPOS relevance assessed | ✅ Verified — no order-related API usage |
-| Navasan Lite compatibility | ⚠️ `[UNVERIFIED]` — Navasan Lite source not available |
+| Navasan Lite compatibility | ✅ **VERIFIED** (2026-12-28) — source inspected; same CPT and meta keys confirmed |
+| Main Navasan product integration | ⚠️ `[UNVERIFIED]` — `WooCommerce.php` is ionCube-encrypted |
+| `mnswmc_currency_rates` option population | ⚠️ `[UNVERIFIED]` — not used by Navasan Lite; main Navasan's usage is in encrypted code |
 | Live-site behavior | ⚠️ `[UNVERIFIED]` — no live testing performed |

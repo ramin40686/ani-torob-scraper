@@ -1,11 +1,12 @@
 # Progress
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 
 ## Completed Work
 
 | Date | Task | Branch | Status |
 |------|------|--------|--------|
+| 2026-12-28 | Stage 2.5 evidence review (Navasan/Navasan Lite source inspection) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
 | 2026-12-27 | Stage 2.5 — Integrations and Compatibility Audit (21 findings) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
 | 2026-12-27 | Stage 2.4 — Hooks, API, and Cron Audit (11 findings) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
 | 2026-12-27 | Stage 2.3 — Business Logic & Pricing Audit (15 findings) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |

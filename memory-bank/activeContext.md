@@ -1,6 +1,6 @@
 # Active Context
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 
 ## Current Phase
 
@@ -12,7 +12,7 @@ Phase 2 (Technical Source-Code Audit) — IN PROGRESS (Stages 2.1–2.5 COMPLETE
 
 ## Current Task
 
-None. Stage 2.5 (Integrations and Compatibility Audit) complete. Awaiting owner review before Stage 2.6.
+None. Stage 2.5 (Integrations and Compatibility Audit) complete with evidence review corrections (2026-12-28). Awaiting owner review before Stage 2.6.
 
 ## Completed Work
 
@@ -67,6 +67,7 @@ None. Stage 2.5 (Integrations and Compatibility Audit) complete. Awaiting owner 
 
 ## Recent Changes
 
+- 2026-12-28: Stage 2.5 evidence review — Navasan (v7.12.0) and Navasan Lite (v1.2.4) source archives inspected. Key findings: Navasan Lite compatibility confirmed (same CPT/meta keys), bidirectional dependency discovered (Navasan Lite reads/writes Torob Scraper min price keys), main Navasan's WooCommerce.php is ionCube-encrypted, HPOS feature identifier corrected to `'custom_order_tables'`. Report updated.
 - 2026-12-27: Stage 2.5 Integrations and Compatibility Audit finalized — 21 findings (0 High, 8 Medium, 6 Low, 7 Informational). Key issues: no plugin detection for Navasan/Navasan Lite, currency rate from 3 sources, no version declarations in plugin header, no HPOS declaration. Report: `reports/audits/2026-12-27-integrations-compatibility-audit.md`.
 - 2026-12-27: Stage 2.4 Hooks, API, and Cron Audit finalized — 11 findings (3 High, 4 Medium, 2 Low, 2 Informational). Key issues: legacy cron dead (no callback), 5 dead AJAX actions, `sleep(10)` timeout risk, nonce mismatch in products table. Report: `reports/audits/2026-12-27-hooks-api-cron-audit.md`.
 - 2026-12-27: Stage 2.3 Business Logic & Pricing Audit finalized — 15 findings (3 High, 4 Medium, 6 Low, 2 Informational). Key issues: display/apply guard mismatch, discount fallback inconsistency, dashboard variable-product guard bug. Report: `reports/audits/2026-12-27-business-logic-audit.md`.

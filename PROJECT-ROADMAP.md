@@ -3,7 +3,7 @@
 **Repository:** `ramin40686/ani-torob-scraper`  
 **Production site:** `https://torobbaza.ir`  
 **Roadmap authority:** Project owner  
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 
 ---
 
@@ -658,7 +658,7 @@ The Memory Bank should contain concise current status and relevant decisions, no
 
 # 10. Current Project State
 
-As of 2026-12-27:
+As of 2026-12-28:
 
 | Item | Status |
 |---|---|
@@ -671,16 +671,17 @@ As of 2026-12-27:
 | Phase 2 Stage 2.1 | COMPLETE (2026-12-27) |
 | Phase 2 Stage 2.2 | COMPLETE (2026-12-27) |
 | Phase 2 Stage 2.3 | COMPLETE (2026-12-27) |
-| Phase 2 Stage 2.4 | COMPLETE (2026-12-27) — pending owner review |
-| Source-code audit | IN PROGRESS (Stages 2.1–2.4 complete, awaiting owner review of Stage 2.4) |
+| Phase 2 Stage 2.4 | COMPLETE (2026-12-27) |
+| Phase 2 Stage 2.5 | COMPLETE (2026-12-27, evidence review 2026-12-28) |
+| Source-code audit | IN PROGRESS (Stages 2.1–2.5 complete, awaiting owner review of Stage 2.5) |
 | Production modifications | NOT authorized by this roadmap |
 | Phase 3 architecture | NOT STARTED |
 | Implementation | NOT STARTED |
 
 ## Immediate Next Step
 
-Stage 2.4 is complete. The report is at `reports/audits/2026-12-27-hooks-api-cron-audit.md`.
+Stage 2.5 is complete with evidence review corrections applied (2026-12-28). The report is at `reports/audits/2026-12-27-integrations-compatibility-audit.md`.
 
-Await owner review of the Stage 2.4 report. Upon approval, execute **Stage 2.5 — Integrations and Compatibility Audit** as a separate, bounded, read-only task.
+Await owner review of the Stage 2.5 report. Upon approval, execute **Stage 2.6 — Performance, Code Quality, and Consolidated Report** as a separate, bounded, read-only task.
 
-Stop after submitting its report and wait for owner review before proceeding to Stage 2.6.
+Stop after submitting its report and wait for owner review before proceeding to Phase 3.
