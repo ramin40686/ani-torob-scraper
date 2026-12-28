@@ -65,7 +65,7 @@ The work must preserve the plugin's intended business behavior unless the owner 
 |---|---|---|---|
 | 0 | Repository Bootstrap and Baseline | Establish Git repository, original source baseline, and project rules | COMPLETE |
 | 1 | Rules and Memory Bank | Establish Cline rules, project context, and operating procedures | COMPLETE |
-| 2 | Technical Source-Code Audit | Perform a comprehensive read-only technical audit | IN PROGRESS — Stages 2.1–2.4 COMPLETE |
+| 2 | Technical Source-Code Audit | Perform a comprehensive read-only technical audit | IN PROGRESS — Stages 2.1–2.5 COMPLETE |
 | 3 | Architecture and Remediation Design | Define approved target architecture and prioritized fixes | NOT STARTED |
 | 4 | Implementation and Refactoring | Implement approved fixes in controlled increments | NOT STARTED |
 | 5 | Verification and Regression Testing | Verify functionality, security, compatibility, and regression behavior | NOT STARTED |
@@ -387,6 +387,10 @@ Completion criteria:
 - Integration contracts are documented from source evidence.
 - Compatibility claims are classified as verified or unverified.
 - Missing runtime verification is clearly identified.
+
+**Stop after Stage 2.5 for owner review and approval.**
+
+**Status: COMPLETE (2026-12-27).** Report: `reports/audits/2026-12-27-integrations-compatibility-audit.md`.
 
 ### Stage 2.6 — Performance, Code Quality, and Consolidated Report
 
