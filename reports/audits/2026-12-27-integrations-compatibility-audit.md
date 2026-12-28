@@ -27,8 +27,8 @@ The plugin integrates with Navasan (mnswmc) currency plugin through **direct pos
 | Severity | INT Findings | COMPAT Findings |
 |----------|:------------:|:---------------:|
 | High | 0 | 0 |
-| Medium | 6 | 2 |
-| Low | 4 | 3 |
+| Medium | 6 | 1 |
+| Low | 4 | 4 |
 | Informational | 1 | 5 |
 
 ---
@@ -471,7 +471,7 @@ delete_post_meta($product_id, '_mnswmc_active');
 
 ---
 
-### INT-11: No Event Communication Between Torob Scraper and Navasan Lite
+### INT-11: Torob Scraper Does Not Respond to Navasan Lite Rate-Change Event
 
 | Field | Value |
 |-------|-------|
@@ -486,43 +486,45 @@ delete_post_meta($product_id, '_mnswmc_active');
 - Override the currency rate source.
 - Add validation before `_mnswmc_regular_price` is written.
 
-**Integration architecture (verified 2026-12-28):** The integration between Torob Scraper and Navasan Lite is a **reciprocal metadata dependency with no event communication**:
+**Integration architecture (verified 2026-12-28):** The integration between Torob Scraper and Navasan Lite is a **reciprocal metadata dependency**. Navasan Lite emits an action on rate change; Torob Scraper does not subscribe to it:
 
-| Direction | Mechanism | Verified? |
-|-----------|-----------|-----------|
-| Torob Scraper → Navasan Lite | Writes `_mnswmc_regular_price` (currency price) | ✅ Static code |
-| Navasan Lite → Torob Scraper | Reads `_mnswmc_regular_price`, writes `_torob_scraper_min_price` (Toman min price sync) | ✅ Navasan Lite source |
-| Navasan Lite → Torob Scraper (event) | Fires `ani_navasan_lite_recalc_currency` on rate change | ✅ Navasan Lite source |
-| Torob Scraper → Navasan Lite (event) | **None** — Torob Scraper fires no actions | ✅ Static code (absence) |
-| Torob Scraper listens to Navasan Lite events | **None** — no `add_action('ani_navasan_lite_recalc_currency', ...)` | ✅ Static code (absence) |
+| Mechanism | Type | Verified? |
+|-----------|------|-----------|
+| Torob Scraper writes `_mnswmc_regular_price` (currency price) | Metadata write | ✅ Static code |
+| Navasan Lite reads `_mnswmc_regular_price`, writes `_torob_scraper_min_price` (Toman min price sync) | Metadata read/write | ✅ Navasan Lite source |
+| Navasan Lite emits `do_action('ani_navasan_lite_recalc_currency', ...)` on rate change | Action emission (not directed at any specific plugin) | ✅ Navasan Lite source |
+| Torob Scraper registers a listener for `ani_navasan_lite_recalc_currency` | Action subscription | ❌ **Absent** — no `add_action('ani_navasan_lite_recalc_currency', ...)` in any source file |
+| Torob Scraper emits any action | Action emission | ❌ **Absent** — zero `do_action()` calls |
 
-**Stale currency price impact (concrete, verified from source):**
+**The integration gap:** Navasan Lite's rate-change action is a general broadcast, not a message addressed to Torob Scraper. The gap is that Torob Scraper does not subscribe to this action (or any equivalent) to recalculate its stored currency prices when the rate changes.
+
+**Potential stale currency price impact (verified from source):**
 
 When a currency rate changes, the following sequence occurs:
 
 1. Admin updates the rate on the `mnswmc` currency post.
-2. Navasan Lite fires `ani_navasan_lite_recalc_currency` → triggers batch repricing.
+2. Navasan Lite emits `ani_navasan_lite_recalc_currency` → triggers batch repricing.
 3. `ani_navasan_reprice_product()` reads the **stored** `_mnswmc_regular_price` (set by Torob Scraper's last apply) and calculates: `$price_tmn = round_to_thousand($price_currency × $new_rate)`.
 4. The product's Toman price is set to this value.
 
-However, the stored `_mnswmc_regular_price` was calculated as `suggested_toman / $old_rate`. After the rate change:
+The stored `_mnswmc_regular_price` was calculated by Torob Scraper as `round(suggested_toman / $old_rate, 2)`. After the rate change, Navasan Lite computes:
 
 ```
-Actual Toman price = round_to_thousand((suggested_toman / old_rate) × new_rate)
+Actual Toman price = round_to_thousand(round(suggested_toman / old_rate, 2) × new_rate)
 Expected Toman price = suggested_toman
 ```
 
-These are **not equal** when `new_rate ≠ old_rate`. The Toman price is incorrect until Torob Scraper's next apply operation (cron or manual) recalculates `_mnswmc_regular_price` using the new rate.
+A rate change **can** cause a Toman-price deviation, but the existence and magnitude of any deviation depend on the specific values of `old_rate`, `new_rate`, `suggested_toman`, and the two rounding operations (2-decimal rounding on the currency price, nearest-1000 rounding on the Toman price). Small rate changes may produce no visible deviation due to the nearest-1000 rounding. Larger rate changes are more likely to produce a measurable deviation. No guaranteed deviation or exact maximum percentage can be stated without specific input values.
 
 **Impact assessment:**
 - **Transient:** The condition self-corrects on the next Torob Scraper apply (cron frequency determines duration).
-- **Magnitude:** Proportional to the rate change percentage. A 10% rate increase causes up to ~10% Toman price deviation.
-- **Scope:** Affects all currency products between a rate change and the next Torob Scraper apply.
-- **No data corruption:** The stored values are consistent; the inconsistency is in the derived Toman price.
+- **Conditional:** A deviation is possible but not guaranteed; it depends on the rate change magnitude and rounding.
+- **Scope:** Affects currency products between a rate change and the next Torob Scraper apply.
+- **No data corruption:** The stored values are internally consistent; any inconsistency is in the derived Toman price.
 
-**Severity justification (upgraded from Informational to Low):** A concrete, demonstrable pricing inconsistency exists. However, the condition is transient, self-correcting, and bounded in magnitude. It does not cause data loss or security issues.
+**Severity justification (Low):** A potential pricing deviation exists after rate changes, but it is conditional (not guaranteed), transient (self-correcting), and bounded by the rounding behavior. It does not cause data loss or security issues.
 
-**Recommendation:** Torob Scraper should listen for `ani_navasan_lite_recalc_currency` (or an equivalent hook) and recalculate `_mnswmc_regular_price` for its products when the rate changes. Alternatively, document this as a known limitation with the expected correction window (next cron run).
+**Recommendation:** Torob Scraper should subscribe to `ani_navasan_lite_recalc_currency` (or an equivalent hook) and recalculate `_mnswmc_regular_price` for its products when the rate changes. Alternatively, document this as a known limitation with the expected correction window (next cron run).
 
 
 ---
@@ -579,9 +581,11 @@ Missing standard headers:
 
 | Field | Value |
 |-------|-------|
-| **Severity** | Medium |
+| **Severity** | Low |
 | **Confidence** | VERIFIED `[STATIC CODE EVIDENCE]` |
 | **Location** | `torob-scraper.php:1-7` (absence) |
+
+**Severity justification (Low):** The plugin uses no order-related APIs. HPOS affects order storage, not product storage. There is no functional impact. The only consequence is that WooCommerce's compatibility checker flags the plugin as "untested," which may produce a warning in the WooCommerce status page. This is a cosmetic/administrative gap, not a functional risk.
 
 **Evidence:** No HPOS (High-Performance Order Storage) compatibility declaration exists in the plugin. WooCommerce's documented mechanism for declaring HPOS compatibility is the `FeaturesUtil::declare_compatibility()` method, called on the `before_woocommerce_init` hook.
 
@@ -821,9 +825,9 @@ These filters remove the WordPress footer text on **all admin pages**, not just 
 | **INT-08** | **Low** | Dashboard general tab queries `mnswmc` CPT. Empty dropdowns when absent | `dashboard-general-tab.php:34-53` |
 | **INT-09** | **Low** | POST handler writes `_mnswmc_*` meta directly | `dashboard-page.php:157-211` |
 | **INT-10** | **Info** | Toman-only operation works without Navasan (positive) | All apply/display paths |
-| **INT-11** | **Low** | No event communication between plugins. Stale currency price after rate change | All source files (absence) |
+| **INT-11** | **Low** | Torob Scraper does not respond to Navasan Lite rate-change event. Potential stale currency price | All source files (absence) |
 | **COMPAT-01** | **Medium** | No version declarations in plugin header | `torob-scraper.php:1-7` |
-| **COMPAT-02** | **Medium** | No HPOS compatibility declaration | `torob-scraper.php:1-7` (absence) |
+| **COMPAT-02** | **Low** | No HPOS compatibility declaration (no functional impact) | `torob-scraper.php:1-7` (absence) |
 | **COMPAT-03** | **Low** | PHP version not declared. Minimum: 7.0 | `torob-scraper.php:1-7` (absence) |
 | **COMPAT-04** | **Info** | All WooCommerce API usage is stable (positive) | All files |
 | **COMPAT-05** | **Info** | All WordPress API usage is standard (positive) | All 17 PHP files |
