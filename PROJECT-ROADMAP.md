@@ -65,7 +65,7 @@ The work must preserve the plugin's intended business behavior unless the owner 
 |---|---|---|---|
 | 0 | Repository Bootstrap and Baseline | Establish Git repository, original source baseline, and project rules | COMPLETE |
 | 1 | Rules and Memory Bank | Establish Cline rules, project context, and operating procedures | COMPLETE |
-| 2 | Technical Source-Code Audit | Perform a comprehensive read-only technical audit | IN PROGRESS — Stages 2.1–2.2 COMPLETE |
+| 2 | Technical Source-Code Audit | Perform a comprehensive read-only technical audit | IN PROGRESS — Stages 2.1–2.4 COMPLETE |
 | 3 | Architecture and Remediation Design | Define approved target architecture and prioritized fixes | NOT STARTED |
 | 4 | Implementation and Refactoring | Implement approved fixes in controlled increments | NOT STARTED |
 | 5 | Verification and Regression Testing | Verify functionality, security, compatibility, and regression behavior | NOT STARTED |
@@ -666,15 +666,17 @@ As of 2026-12-27:
 | Phase 2 plan | OWNER-APPROVED |
 | Phase 2 Stage 2.1 | COMPLETE (2026-12-27) |
 | Phase 2 Stage 2.2 | COMPLETE (2026-12-27) |
-| Source-code audit | IN PROGRESS (Stages 2.1–2.2 complete, awaiting owner review) |
+| Phase 2 Stage 2.3 | COMPLETE (2026-12-27) |
+| Phase 2 Stage 2.4 | COMPLETE (2026-12-27) — pending owner review |
+| Source-code audit | IN PROGRESS (Stages 2.1–2.4 complete, awaiting owner review of Stage 2.4) |
 | Production modifications | NOT authorized by this roadmap |
 | Phase 3 architecture | NOT STARTED |
 | Implementation | NOT STARTED |
 
 ## Immediate Next Step
 
-Stage 2.2 is complete. The report is at `reports/audits/2026-12-27-security-audit.md`.
+Stage 2.4 is complete. The report is at `reports/audits/2026-12-27-hooks-api-cron-audit.md`.
 
-Await owner review of the Stage 2.2 report. Upon approval, execute **Stage 2.3 — Business Logic and Pricing Audit** as a separate, bounded, read-only task.
+Await owner review of the Stage 2.4 report. Upon approval, execute **Stage 2.5 — Integrations and Compatibility Audit** as a separate, bounded, read-only task.
 
-Stop after submitting its report and wait for owner review before proceeding to Stage 2.4.
+Stop after submitting its report and wait for owner review before proceeding to Stage 2.6.
