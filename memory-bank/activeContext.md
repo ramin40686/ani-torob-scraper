@@ -29,7 +29,7 @@ None. Stage 2.5 (Integrations and Compatibility Audit) complete. Awaiting owner 
 - Stage 2.2: Security Audit — COMPLETE (report: `reports/audits/2026-12-27-security-audit.md`). 14 findings: 1 Critical, 3 High, 4 Medium, 4 Low, 2 Informational.
 - Stage 2.3: Business Logic & Pricing Audit — COMPLETE (report: `reports/audits/2026-12-27-business-logic-audit.md`). 15 findings: 3 High, 4 Medium, 6 Low, 2 Informational.
 - Stage 2.4: Hooks, API, and Cron Audit — COMPLETE (report: `reports/audits/2026-12-27-hooks-api-cron-audit.md`). 11 findings: 3 High, 4 Medium, 2 Low, 2 Informational.
-- Stage 2.5: Integrations and Compatibility Audit — COMPLETE (report: `reports/audits/2026-12-27-integrations-compatibility-audit.md`). 21 findings: 1 High, 6 Medium, 5 Low, 9 Informational.
+- Stage 2.5: Integrations and Compatibility Audit — COMPLETE (report: `reports/audits/2026-12-27-integrations-compatibility-audit.md`). 21 findings: 0 High, 8 Medium, 6 Low, 7 Informational.
 
 ## Approved Decisions
 
@@ -67,7 +67,7 @@ None. Stage 2.5 (Integrations and Compatibility Audit) complete. Awaiting owner 
 
 ## Recent Changes
 
-- 2026-12-27: Stage 2.5 Integrations and Compatibility Audit finalized — 21 findings (1 High, 6 Medium, 5 Low, 9 Informational). Key issues: no plugin detection for Navasan/Navasan Lite, currency rate from 3 sources, no version declarations in plugin header, no HPOS declaration. Report: `reports/audits/2026-12-27-integrations-compatibility-audit.md`.
+- 2026-12-27: Stage 2.5 Integrations and Compatibility Audit finalized — 21 findings (0 High, 8 Medium, 6 Low, 7 Informational). Key issues: no plugin detection for Navasan/Navasan Lite, currency rate from 3 sources, no version declarations in plugin header, no HPOS declaration. Report: `reports/audits/2026-12-27-integrations-compatibility-audit.md`.
 - 2026-12-27: Stage 2.4 Hooks, API, and Cron Audit finalized — 11 findings (3 High, 4 Medium, 2 Low, 2 Informational). Key issues: legacy cron dead (no callback), 5 dead AJAX actions, `sleep(10)` timeout risk, nonce mismatch in products table. Report: `reports/audits/2026-12-27-hooks-api-cron-audit.md`.
 - 2026-12-27: Stage 2.3 Business Logic & Pricing Audit finalized — 15 findings (3 High, 4 Medium, 6 Low, 2 Informational). Key issues: display/apply guard mismatch, discount fallback inconsistency, dashboard variable-product guard bug. Report: `reports/audits/2026-12-27-business-logic-audit.md`.
 - 2026-12-27: Stage 2.2 Security Audit finalized — 14 findings (1 Critical, 3 High, 4 Medium, 4 Low, 2 Informational). Corrections: SQL inventory (6 queries), SEC-002 Vector A removed (not exploitable), SEC-014 terminology refined. Report: `reports/audits/2026-12-27-security-audit.md`.

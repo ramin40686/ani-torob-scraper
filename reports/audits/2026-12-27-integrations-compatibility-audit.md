@@ -24,10 +24,10 @@ The plugin integrates with Navasan (mnswmc) currency plugin through **direct pos
 
 | Severity | INT Findings | COMPAT Findings |
 |----------|:------------:|:---------------:|
-| High | 1 | 0 |
-| Medium | 4 | 2 |
+| High | 0 | 0 |
+| Medium | 6 | 2 |
 | Low | 3 | 3 |
-| Informational | 3 | 3 |
+| Informational | 2 | 5 |
 
 ---
 
@@ -136,9 +136,11 @@ if ($is_currency_based && $rate > 0) {
 
 | Field | Value |
 |-------|-------|
-| **Severity** | High |
+| **Severity** | Medium |
 | **Confidence** | VERIFIED `[STATIC CODE EVIDENCE]` |
 | **Location** | All 17 PHP files (absence confirmed) |
+
+**Severity justification:** Initially assessed as High. Revised to Medium because: (1) the impact requires a specific precondition — a product must have `_mnswmc_active = 'yes'` AND the currency plugin must be absent; (2) the admin receives a site-wide warning notice (INT-07) that no currency is found; (3) the condition is recoverable (admin can revert products to Toman or reinstall the currency plugin); (4) Toman-only operation (the primary use case per P03) is unaffected. The absence of detection is an architectural gap, not a data corruption or security vulnerability.
 
 **Evidence:** A regex search for `is_plugin_active`, `file_exists.*plugin`, `plugin_basename`, and `did_action.*plugins_loaded` across all source files returns **zero hits**. The plugin has no mechanism to determine whether Navasan or Navasan Lite is installed or active.
 
@@ -147,10 +149,11 @@ if ($is_currency_based && $rate > 0) {
 - The dashboard general tab currency dropdown is empty.
 - Products with `_mnswmc_active = 'yes'` (from a previous Navasan installation) are still treated as currency products. The apply path reads `_mnswmc_currency_id` → gets a post ID → reads `_mnswmc_currency_value` → if the post still exists in the database, the rate is read and the currency price is written. **The plugin will write to `_mnswmc_regular_price` even though no currency plugin is active to process it.**
 
-**Behavior when Navasan is present:**
+**Behavior when Navasan is present (Torob Scraper side only):**
 - The `mnswmc` CPT exists, currencies are registered as posts.
 - The admin notice shows the first currency and its rate.
-- Currency products work as designed.
+- Currency products follow the expected code path within Torob Scraper: the currency price is calculated and written to `_mnswmc_regular_price`.
+- **Downstream processing by the currency plugin (Toman sync, price display, etc.) is `[UNVERIFIED]`** — Navasan source code was not available for this audit.
 
 **Impact:** The plugin cannot distinguish between "Navasan is not installed" and "Navasan is installed but no currencies are registered." In the first case, writing to `_mnswmc_regular_price` is a no-op (no plugin will process it), but the Toman price is also not updated — the product is in a **limbo state** where neither price is maintained.
 
@@ -190,6 +193,7 @@ if ($is_currency_based && $rate > 0) {
 | **Severity** | Medium |
 | **Confidence** | VERIFIED `[STATIC CODE EVIDENCE]` |
 | **Location** | `functions-cron.php:45`, `ajax-handler.php:83`, `variation-row-renderer.php:34,49`, `dashboard-page.php:161` |
+| **Relationship** | Specific consequence of INT-01 (no plugin detection) |
 
 **Evidence:** All currency product detection uses the same single check:
 ```php
@@ -359,7 +363,7 @@ delete_post_meta($product_id, '_mnswmc_active');
 
 **Analysis:** This is a direct write to another plugin's data model without going through Navasan's API (if one exists). If Navasan has validation, side effects, or hooks triggered by its meta changes, those are bypassed.
 
-**Mitigating factor:** The meta keys written are the same ones Navasan uses internally. The values are simple (`'yes'`, post ID, `'simple'`, float). The risk of data corruption is low.
+**Mitigating factor:** The meta keys written match the `_mnswmc_*` namespace that Torob Scraper reads elsewhere in its code. The values are simple (`'yes'`, post ID, `'simple'`, float). Whether Navasan applies additional validation or side effects when these meta keys change is `[UNVERIFIED]` — Navasan source code was not available.
 
 **Note:** This handler is reachable without authentication (SEC-014). The integration concern is secondary to the security concern.
 
@@ -442,10 +446,16 @@ Missing standard headers:
 - Users have no guidance on minimum requirements.
 - The plugin cannot be published on WordPress.org without these headers.
 
-**Recommendation:** Add all standard headers. Based on code analysis:
-- `Requires at least: 5.0` (uses `wp_localize_script`, `register_rest_route`, CPT — all available since WP 4.7+)
-- `Requires PHP: 7.0` (null coalescing operator `??`)
-- `WC requires at least: 3.0` (uses `wc_get_product`, `set_regular_price`, `get_available_variations` — all stable since WC 3.0)
+**Recommendation:** Add all standard headers. The following values are **provisional hypotheses** derived from static code analysis — they are not verified compatibility claims:
+
+| Header | Provisional Value | Basis | Type |
+|--------|-------------------|-------|------|
+| `Requires at least` | 4.7 | `register_rest_route()` introduced in WP 4.7; `wp_localize_script`, CPT, Settings API available since earlier versions | API-based lower bound |
+| `Requires PHP` | 7.0 | Null coalescing operator `??` (PHP 7.0); no PHP 7.1+ syntax detected | Syntax-based lower bound |
+| `WC requires at least` | 3.0 | `wc_get_product()`, `set_regular_price()`, `get_available_variations()` stable since WC 3.0 | API-based lower bound |
+| `WC tested up to` | *(do not set)* | No live testing performed. Do not declare a tested-up-to version without verification. | — |
+
+**Note:** These values represent minimum syntax/API compatibility, not tested compatibility. Before publishing, the plugin must be tested against the declared minimum versions and the tested-up-to version must reflect actual testing.
 
 ---
 
@@ -457,14 +467,7 @@ Missing standard headers:
 | **Confidence** | VERIFIED `[STATIC CODE EVIDENCE]` |
 | **Location** | `torob-scraper.php:1-7` (absence) |
 
-**Evidence:** No HPOS (High-Performance Order Storage) compatibility declaration in the plugin header. WooCommerce expects plugins to declare:
-```
-WooCommerce HPOS: compatible
-```
-or
-```
-WooCommerce HPOS: not compatible
-```
+**Evidence:** No HPOS (High-Performance Order Storage) compatibility declaration exists in the plugin. WooCommerce's documented mechanism for declaring HPOS compatibility is the `FeaturesUtil::declare_compatibility()` method, called on the `before_woocommerce_init` hook.
 
 **Analysis:** The plugin uses **only product-related** WooCommerce APIs:
 - `wc_get_product()`, `set_regular_price()`, `get_regular_price()`
@@ -476,7 +479,26 @@ It does **not** use any order-related APIs (`wc_get_order()`, `WC_Order`, `WC_Or
 
 **Impact:** The plugin is **not functionally affected** by HPOS. However, without the declaration, WooCommerce's HPOS compatibility checker will flag it as "untested," which may cause warnings in the WooCommerce status page.
 
-**Recommendation:** Add `WooCommerce HPOS: compatible` to the plugin header. This is safe because the plugin does not interact with order data.
+**Recommendation (future implementation, not to be done in this audit):** Add the following to the plugin's main file:
+
+```php
+add_action(
+    'before_woocommerce_init',
+    function() {
+        if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
+            \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
+                \Automattic\WooCommerce\Utilities\FeaturesUtil::FEATURE_CUSTOM_ORDERS,
+                __FILE__,
+                true
+            );
+        }
+    }
+);
+```
+
+This is the mechanism documented in the official WooCommerce HPOS recipe book: https://developer.woocommerce.com/docs/features/orders/high-performance-order-storage/recipe-book/
+
+**Note:** Declaring compatibility should only be done after confirming the plugin does not interact with order data in any way (including indirect interactions via hooks or filters). The static analysis above supports this conclusion, but a runtime verification is recommended before declaring compatibility in production.
 
 ---
 
@@ -501,9 +523,9 @@ It does **not** use any order-related APIs (`wc_get_order()`, `WC_Order`, `WC_Or
 | Named arguments | 8.0 | No |
 | Constructor property promotion | 8.0 | No |
 
-**Conclusion:** Minimum PHP version is **7.0** based on static code inference. No officially declared minimum exists.
+**Conclusion:** The minimum PHP version is **7.0** based on static code inference (syntax-based lower bound). No officially declared minimum exists. No live testing has been performed to verify compatibility with PHP 7.0 or any other version.
 
-**Recommendation:** Add `Requires PHP: 7.0` to the plugin header.
+**Recommendation:** Add `Requires PHP: 7.0` to the plugin header. This value represents a syntax-based lower bound, not a tested minimum. Before publishing, verify the plugin functions correctly on PHP 7.0.
 
 ---
 
@@ -671,7 +693,7 @@ These filters remove the WordPress footer text on **all admin pages**, not just 
 
 | ID | Severity | Finding | Location(s) |
 |----|----------|---------|-------------|
-| **INT-01** | **High** | No plugin detection for Navasan/Navasan Lite | All 17 PHP files (absence) |
+| **INT-01** | **Medium** | No plugin detection for Navasan/Navasan Lite | All 17 PHP files (absence) |
 | **INT-02** | **Medium** | No distinct Navasan Lite handling. `[UNVERIFIED]` | All source files (absence) |
 | **INT-03** | **Medium** | Currency detection relies on single meta key without plugin-active guard | `functions-cron.php:45`, `ajax-handler.php:83` |
 | **INT-04** | **Medium** | Currency rate read from 3 different sources | `functions-cron.php:47`, `min-prices.php:10`, `variation-row-renderer.php:58-60` |
@@ -709,7 +731,7 @@ These filters remove the WordPress footer text on **all admin pages**, not just 
 
 | # | Recommendation | Addresses |
 |---|---------------|-----------|
-| R4 | **Add plugin header declarations:** `Requires at least: 5.0`, `Requires PHP: 7.0`, `WC requires at least: 3.0`, `WC tested up to: 9.0`, `WooCommerce HPOS: compatible`, `Text Domain: torob-scraper`. | COMPAT-01, COMPAT-02, COMPAT-03 |
+| R4 | **Add plugin header declarations:** `Requires at least: 4.7`, `Requires PHP: 7.0`, `WC requires at least: 3.0`, `Text Domain: torob-scraper`. Do NOT set `WC tested up to` without actual testing. For HPOS, use `FeaturesUtil::declare_compatibility()` on the `before_woocommerce_init` hook (see COMPAT-02). All version values are provisional hypotheses pending live verification. | COMPAT-01, COMPAT-02, COMPAT-03 |
 
 ### Priority 3 — Robustness
 
