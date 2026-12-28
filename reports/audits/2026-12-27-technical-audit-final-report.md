@@ -1,0 +1,260 @@
+# Consolidated Technical Audit — Final Report
+
+**Date:** 2026-12-27
+**Branch:** `chore/technical-audit-roadmap`
+**Scope:** Consolidation of all 6 audit stages for the Ani Torob Scraper plugin.
+**Method:** Static code reading of all 20 source files. No log file contents inspected. No live-site testing.
+
+---
+
+## 1. Executive Summary
+
+The Ani Torob Scraper plugin underwent a comprehensive 6-stage technical audit covering security, business logic, source inventory, hooks/API/cron, integrations/compatibility, and performance/code quality. The audit identified **70 findings** across all stages.
+
+**The most critical finding** is an **unauthenticated modification of product pricing and currency metadata** via a top-level POST handler in `dashboard-page.php` (SEC-014). This handler executes on any POST request without authentication, nonce, or capability check, and modifies nine pricing and currency metadata keys.
+
+**Key themes across all stages:**
+
+1. **Security:** 1 Critical, 3 High, 4 Medium, 4 Low, 2 Informational findings. The most severe is the unauthenticated POST handler. 7 of 15 AJAX handlers lack capability checks.
+2. **Business Logic:** 14 findings documenting pricing formula duplication (14 locations), inconsistent guard conditions, inconsistent discount sourcing, and currency rate sourcing from 3 different sources.
+3. **Source Inventory:** 20 source files, 4,796 lines, no OOP structure, no autoloader. `min-prices.php` loading is inconsistent.
+4. **Hooks/API/Cron:** 11 findings. Legacy cron has no callback. 5 AJAX actions have no server handler. `sleep(10)` in cron path.
+5. **Integrations/Compatibility:** 9 findings (5 INT + 4 COMPAT). No plugin detection for Navasan. Navasan Lite compatibility confirmed. No version declarations.
+6. **Performance/Code Quality:** 22 findings. ~2,000 DB queries per products tab load. O(n²) sort callback. Unbounded HTTP calls. No `LOCK_EX` on file writes.
+
+**Overall risk assessment:** The plugin has **1 Critical** and **11 High** severity findings that should be addressed before production use. The Critical finding (unauthenticated POST handler) is a security vulnerability that could allow any visitor to modify product prices.
+
+---
+
+## 2. Audit Stages & Finding Counts
+
+| Stage | Report | Findings | Critical | High | Medium | Low | Info |
+|-------|--------|----------|----------|------|--------|-----|------|
+| 2.1 Source Inventory | `2026-12-27-source-inventory.md` | — | — | — | — | — | — |
+| 2.2 Security | `2026-12-27-security-audit.md` | 14 | 1 | 3 | 4 | 4 | 2 |
+| 2.3 Business Logic | `2026-12-27-business-logic-audit.md` | 14 | 0 | 0 | 8 | 4 | 2 |
+| 2.4 Hooks/API/Cron | `2026-12-27-hooks-api-cron-audit.md` | 11 | 0 | 3 | 4 | 2 | 2 |
+| 2.5 Integrations/Compat | `2026-12-27-integrations-compatibility-audit.md` | 9 | 0 | 0 | 7 | 8 | 6 |
+| 2.6 Performance/Quality | `2026-12-27-performance-quality-audit.md` | 22 | 0 | 5 | 10 | 5 | 2 |
+| **Total** | | **70** | **1** | **11** | **33** | **23** | **14** |
+
+> **Note:** Stage 2.1 (Source Inventory) is a reference document, not a findings report. It documents the file inventory, loading order, and architecture. Findings from this stage are incorporated into the other stages.
+
+---
+
+## 3. Critical & High Severity Findings
+
+### 3.1 Critical (1)
+
+| ID | Stage | Finding | Location |
+|----|-------|---------|----------|
+| SEC-014 | 2.2 Security | Unauthenticated modification of product pricing and currency metadata. A top-level POST handler in `dashboard-page.php` executes on any POST request without authentication, nonce, or capability check, and modifies nine pricing and currency metadata keys. | `dashboard-page.php:5–215` |
+
+### 3.2 High (11)
+
+| ID | Stage | Finding | Location |
+|----|-------|---------|----------|
+| SEC-001 | 2.2 Security | 7 of 15 AJAX handlers lack `current_user_can()` checks | `ajax-handler.php` (7 locations) |
+| SEC-002 | 2.2 Security | 1 AJAX handler lacks both nonce and capability check | `ajax-handler.php:318` |
+| SEC-003 | 2.2 Security | Log data injected into JavaScript context without escaping | `dashboard-logs-tab.php` |
+| SEC-004 | 2.2 Security | Crawler service fields rendered without `esc_attr()` | `dashboard-crawler-tab.php` |
+| H-01 | 2.4 Hooks/Cron | Legacy cron `torob_scraper_cron_event` scheduled but has no registered callback | `torob-scraper.php:48`, `updater.php:10` |
+| H-02 | 2.4 Hooks/Cron | 5 AJAX actions called from JavaScript have no server-side handler | `admin-scripts.js`, `dashboard-products-table.php` |
+| H-03 | 2.4 Hooks/Cron | `sleep(10)` in `check_apply` cron path blocks PHP process | `torob-scraper.php:122` |
+| P-01 | 2.6 Perf/Quality | Duplicate `torob_scraper_get_variable_product_price()` definition with different behavior | `dashboard-page.php:240`, `dashboard-products-table.php:5` |
+| P-06 | 2.6 Perf/Quality | O(n²) sort callback with `wc_get_product()` in `dashboard-products-table.php` | `dashboard-products-table.php:120–131` |
+| P-08 | 2.6 Perf/Quality | N+1 meta queries in table rendering (~2,000 queries per page load) | `dashboard-products-table.php:335–511` |
+| P-12 | 2.6 Perf/Quality | Unbounded HTTP calls in `check_prices_for_ids()` (15s timeout per product) | `functions-cron.php:215–233` |
+| P-13 | 2.6 Perf/Quality | Unbounded HTTP calls in `run_auto_update()` (loads all products) | `updater.php:10–28` |
+
+> **Note:** P-13 is currently unreachable (see H-01), but is rated High because if the legacy cron were activated, it would be catastrophic for large stores.
+
+---
+
+## 4. Cross-Stage Finding Map
+
+The following table maps findings that span multiple audit stages. These are findings where the same underlying issue is observed from different angles.
+
+| Theme | Security | Business Logic | Hooks/Cron | Integrations | Perf/Quality |
+|-------|----------|---------------|------------|--------------|--------------|
+| Unauthenticated POST handler | SEC-014 | — | — | — | — |
+| Missing capability checks | SEC-001, SEC-002 | — | H-02 (missing handlers) | — | — |
+| Pricing formula duplication | — | BL-01 through BL-14 | — | — | P-02, P-03 |
+| Currency rate sourcing | — | BL-05 | — | INT-03 | P-02 |
+| Legacy cron dead code | — | — | H-01 | — | P-13 |
+| `sleep(10)` in cron | — | — | H-03 | — | P-12 |
+| `admin_notices` per-request query | SEC-013 | — | H-04 | — | — |
+| `cron_schedules` per-request read | — | — | H-08 | — | — |
+| `init` hook per-request registration | — | — | H-05 | — | — |
+| Navasan plugin detection | — | — | — | INT-01, INT-02 | — |
+| Log file location | SEC-007 | — | — | — | P-22 |
+| Input sanitization gaps | SEC-003, SEC-004 | — | — | — | P-17, P-18 |
+| `min-prices.php` loading | — | — | — | — | P-02 (A1) |
+| Duplicate function definitions | — | — | — | — | P-01 |
+| Malformed HTML | SEC-008 | — | — | — | P-04 |
+| Debug mode inconsistency | — | — | — | — | P-05 |
+| `ajaxurl` global usage | — | — | H-02 | — | P-19, P-20 |
+| No `LOCK_EX` on file writes | — | — | — | — | P-10 |
+| Unregistered options | — | — | — | — | P-14 |
+| No version declarations | — | — | — | COMPAT-01 | — |
+| No HPOS declaration | — | — | — | COMPAT-02 | — |
+| All WC API usage stable | — | — | — | COMPAT-03 | — |
+| Toman-only works without Navasan | — | — | — | INT-04 | — |
+| Currency price bypasses WC API | — | BL-06 | — | INT-05 | — |
+| Reciprocal metadata dependency | — | — | — | INT-06 | — |
+| Main Navasan encrypted | — | — | — | INT-07 | — |
+| Navasan Lite compatibility confirmed | — | — | — | INT-08 | — |
+| No plugin detection | — | — | — | INT-01 | — |
+| No distinct Navasan Lite handling | — | — | — | INT-02 | — |
+| `mnswmc` CPT dependency | — | — | — | INT-03 | — |
+| `_mnswmc_*` meta key contract | — | — | — | INT-04 | — |
+| No `wp_http_validate_url()` | SEC-012 | — | — | — | — |
+| SSRF surface | SEC-011 | — | — | — | — |
+| Filesystem risk | SEC-007 | — | — | — | P-22 |
+| CSRF exposure | SEC-005, SEC-006 | — | — | — | — |
+| Output escaping gaps | SEC-003, SEC-004, SEC-008 | — | — | — | P-04 |
+| No SQL injection | SEC-009 | — | — | — | — |
+| No `declare(strict_types=1)` | — | — | — | COMPAT-04 | — |
+| PHP 7.0+ minimum | — | — | — | COMPAT-05 | — |
+| No `Requires at least` | — | — | — | COMPAT-01 | — |
+| No `WC requires at least` | — | — | — | COMPAT-01 | — |
+| No `WC tested up to` | — | — | — | COMPAT-01 | — |
+| No `Requires PHP` | — | — | — | COMPAT-01 | — |
+
+---
+
+## 5. Prioritized Remediation Roadmap
+
+Findings are grouped into 4 priority tiers based on severity, exploitability, and impact.
+
+### Tier 1 — Immediate (Security Critical)
+
+| # | Finding | Action | Effort |
+|---|---------|--------|--------|
+| 1 | SEC-014 | Add `current_user_can('manage_woocommerce')` + nonce check to the POST handler in `dashboard-page.php`. Move the handler inside an `if (isset($_POST['torob_scraper_nonce']))` block. | Small |
+| 2 | SEC-001 | Add `current_user_can('manage_woocommerce')` to all 7 AJAX handlers that lack it. | Small |
+| 3 | SEC-002 | Add both nonce and capability check to the `torob_scraper_add_to_scrap_list` handler. | Small |
+
+### Tier 2 — High Priority (Security High + Functional)
+
+| # | Finding | Action | Effort |
+|---|---------|--------|--------|
+| 4 | SEC-003 | Escape log data with `esc_js()` before injecting into JavaScript context. | Small |
+| 5 | SEC-004 | Add `esc_attr()` to crawler service fields in `dashboard-crawler-tab.php`. | Small |
+| 6 | H-01 | Either hook `torob_scraper_run_auto_update()` to `torob_scraper_cron_event` or remove the legacy cron scheduling. | Small |
+| 7 | H-02 | Either implement the 5 missing AJAX handlers or remove the dead JavaScript code. | Medium |
+| 8 | H-03 | Replace `sleep(10)` with a non-blocking approach (e.g., chunked processing with `wp_schedule_single_event`). | Medium |
+| 9 | P-12 | Add batch limit and pagination to `torob_scraper_check_prices_for_ids()`. Process 10 products per cron run. | Medium |
+| 10 | P-13 | Add batch limit and pagination to `torob_scraper_run_auto_update()`. Or remove the function if the legacy cron is removed (see #6). | Medium |
+
+### Tier 3 — Medium Priority (Performance + Code Quality)
+
+| # | Finding | Action | Effort |
+|---|---------|--------|--------|
+| 11 | P-08 | Refactor `dashboard-products-table.php` table rendering to use batch meta queries. Use `WP_Query` with `meta_query` or `get_posts()` with `meta_key`/`meta_value`. | Large |
+| 12 | P-06 | Pre-load products before sorting, or use a custom SQL `ORDER BY` clause. | Medium |
+| 13 | P-01 | Remove the duplicate `torob_scraper_get_variable_product_price()` from `dashboard-products-table.php`. | Small |
+| 14 | P-04 | Fix malformed HTML in `dashboard-products-table.php`: remove duplicate forms, selects, ULs, and handlers. | Medium |
+| 15 | P-05 | Standardize `torob_scraper_debug_mode` check to a single pattern (e.g., `=== 'yes'`). | Small |
+| 16 | P-02 | Extract currency rate reading into a shared helper function. | Medium |
+| 17 | P-03 | Extract currency apply block into a shared helper function. | Medium |
+| 18 | P-09 | Use `Promise.all()` with concurrency limit in `dashboard.js` bulk operations. | Small |
+| 19 | P-10 | Add `LOCK_EX` to all `file_put_contents()` calls in `scraper.php`. | Small |
+| 20 | P-19, P-20 | Replace global `ajaxurl` with localized `ajax_url` variable. | Small |
+| 21 | H-04 | Scope `admin_notices` to plugin pages only. | Small |
+| 22 | H-05 | Register cron job callbacks only on cron requests, not every request. | Medium |
+| 23 | H-08 | Cache cron jobs in a transient to avoid reading on every request. | Small |
+
+### Tier 4 — Low Priority (Code Quality + Informational)
+
+| # | Finding | Action | Effort |
+|---|---------|--------|--------|
+| 24 | P-11 | Use temporary file + `rename()` for atomic log trimming. | Small |
+| 25 | P-14 | Register `torob_scraper_minimum_toman_percent` and `torob_scraper_minimum_currency_percent` via `register_setting()`. | Small |
+| 26 | P-17, P-18 | Add `wp_unslash()` before sanitizing `$_POST` values. | Small |
+| 27 | P-21 | Load product categories lazily (only when filter is used). | Small |
+| 28 | P-22 | Move log files to `wp_upload_dir()` or `sys_get_temp_dir()`. | Small |
+| 29 | P-15, P-16 | Remove redundant ABSPATH checks. | Trivial |
+| 30 | COMPAT-01 | Add `Requires at least`, `WC requires at least`, `WC tested up to`, `Requires PHP` to plugin header. | Trivial |
+| 31 | COMPAT-02 | Add HPOS compatibility declaration. | Trivial |
+| 32 | INT-01 | Add plugin detection for Navasan/Navasan Lite. | Medium |
+| 33 | INT-02 | Add distinct Navasan Lite handling if needed. | Medium |
+
+---
+
+## 6. Architectural Observations
+
+### 6.1 Procedural, Single-Plugin Architecture
+
+The plugin is a **procedural, single-plugin** WooCommerce extension with no OOP structure, no autoloader, and no service layer. All logic is wired through WordPress hooks (actions/filters) registered at file-load time. This is not a bug, but it limits testability and extensibility.
+
+### 6.2 No Extensibility Points
+
+The plugin makes **zero `do_action` or `apply_filters` calls** — it is fully closed with no extensibility points for other plugins. This means:
+- Other plugins cannot hook into the plugin's pricing logic
+- Other plugins cannot modify the plugin's behavior without code changes
+- The plugin cannot be extended without modifying its source code
+
+### 6.3 Price Formula Duplication
+
+The core pricing formula `suggested = max($min, $cheapest - $discount)` is replicated across **14 formula expressions** spanning 6 files. While the arithmetic is consistent, the guard conditions, fallback behavior, discount sourcing, and currency handling differ materially between apply paths and display paths.
+
+### 6.4 Navasan Integration via Direct Meta Access
+
+The plugin integrates with Navasan through **direct post-meta reads and writes** using the `_mnswmc_*` meta key namespace. There is no plugin detection mechanism, no event/action communication, and no API abstraction. This creates a tight coupling between the two plugins.
+
+### 6.5 Log Files in Source Directory
+
+Log files are stored in the plugin's `admin/` and `includes/` directories, which are shipped with the source code. This is a security concern (files may be accessible via HTTP) and a code-quality concern (log files are not excluded from version control).
+
+### 6.6 No Version Declarations
+
+The plugin header lacks `Requires at least`, `WC requires at least`, `WC tested up to`, and `Requires PHP`. This means WooCommerce's compatibility checker will flag the plugin as untested.
+
+---
+
+## 7. Recommendations
+
+### 7.1 Immediate Actions (Before Production Use)
+
+1. **Fix the unauthenticated POST handler** (SEC-014). This is a security vulnerability that could allow any visitor to modify product prices.
+2. **Add capability checks to all AJAX handlers** (SEC-001, SEC-002).
+3. **Resolve the legacy cron issue** (H-01). Either hook the callback or remove the scheduling.
+
+### 7.2 Short-Term Actions (Next Sprint)
+
+4. **Fix output escaping gaps** (SEC-003, SEC-004).
+5. **Implement or remove the 5 missing AJAX handlers** (H-02).
+6. **Replace `sleep(10)` with non-blocking approach** (H-03).
+7. **Add batch limits to HTTP call loops** (P-12, P-13).
+
+### 7.3 Medium-Term Actions (Next Quarter)
+
+8. **Refactor `dashboard-products-table.php`** to use batch meta queries (P-08, P-06).
+9. **Extract shared helper functions** for currency rate reading and apply logic (P-02, P-03).
+10. **Fix malformed HTML** in `dashboard-products-table.php` (P-04).
+11. **Standardize debug mode check** (P-05).
+12. **Add `LOCK_EX` to file writes** (P-10).
+
+### 7.4 Long-Term Actions (Backlog)
+
+13. **Consider OOP refactoring** to improve testability and maintainability.
+14. **Add extensibility points** (`do_action`/`apply_filters`) for other plugins.
+15. **Add plugin detection** for Navasan/Navasan Lite (INT-01).
+16. **Add version declarations** to plugin header (COMPAT-01).
+17. **Move log files** to a writable temp or uploads directory (P-22).
+18. **Add HPOS compatibility declaration** (COMPAT-02).
+
+---
+
+## 8. Appendix — Stage Report Index
+
+| Stage | Report File | Findings | Date |
+|-------|-------------|----------|------|
+| 2.1 Source Inventory | `reports/audits/2026-12-27-source-inventory.md` | — (reference) | 2026-12-27 |
+| 2.2 Security | `reports/audits/2026-12-27-security-audit.md` | 14 (SEC-001 to SEC-014) | 2026-12-27 |
+| 2.3 Business Logic | `reports/audits/2026-12-27-business-logic-audit.md` | 14 (BL-01 to BL-14) | 2026-12-27 |
+| 2.4 Hooks/API/Cron | `reports/audits/2026-12-27-hooks-api-cron-audit.md` | 11 (H-01 to H-11) | 2026-12-27 |
+| 2.5 Integrations/Compat | `reports/audits/2026-12-27-integrations-compatibility-audit.md` | 9 (INT-01 to INT-05, COMPAT-01 to COMPAT-04) | 2026-12-27/28 |
+| 2.6 Performance/Quality | `reports/audits/2026-12-27-performance-quality-audit.md` | 22 (P-01 to P-22) | 2026-12-27 |
+| **Final Report** | `reports/audits/2026-12-27-technical-audit-final-report.md` | **70 total** | 2026-12-27 |
