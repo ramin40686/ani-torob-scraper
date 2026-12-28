@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-27
 **Branch:** `chore/technical-audit-roadmap`
-**HEAD:** `054d7e6`
+**HEAD:** `8fd6685`
 **Scope:** Static audit of all WordPress hooks, AJAX handlers, REST routes, and Cron scheduling in the Ani Torob Scraper plugin.
 **Method:** Source-code reading of all 17 PHP files and 2 JS files. No log file contents inspected. No live-site testing.
 
