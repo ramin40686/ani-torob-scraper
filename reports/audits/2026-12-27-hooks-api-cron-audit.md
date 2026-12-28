@@ -10,7 +10,7 @@
 
 ## 1. Executive Summary
 
-The plugin registers **32 `add_action` calls**, **4 `add_filter` calls**, **1 REST route**, and **2 lifecycle hooks** (activation/deactivation). It makes **zero `do_action` or `apply_filters` calls** — the plugin is fully closed with no extensibility points for other plugins.
+The plugin registers **29 `add_action` calls** (28 statically named + 1 dynamically constructed), **4 `add_filter` calls**, **1 REST route**, and **2 lifecycle hooks** (activation/deactivation). It makes **zero `do_action` or `apply_filters` calls** — the plugin is fully closed with no extensibility points for other plugins.
 
 **Key findings:**
 
@@ -26,6 +26,7 @@ The plugin registers **32 `add_action` calls**, **4 `add_filter` calls**, **1 RE
 | H-08 | `cron_schedules` filter reads all cron jobs on every request where the filter is applied. | Low |
 | H-09 | `admin_enqueue_scripts` is registered in two separate files targeting different hooks. No conflict, but the pattern is fragile. | Informational |
 | H-10 | `init` hook is used 3 times across 2 files, all at default priority. | Informational |
+| H-11 | `dashboard-products-table.php:887` calls `torob_scraper_bulk_action` with `torobScraper.list_nonce` (action `torob-scraper-nonce`), but the handler at `ajax-handler.php:44` verifies `check_ajax_referer('apply_prices', 'security')`. The nonce mismatch causes the request to fail. The `dashboard.js:64` caller uses the correct nonce. | Medium |
 
 ---
 
@@ -126,12 +127,12 @@ The plugin registers **32 `add_action` calls**, **4 `add_filter` calls**, **1 RE
 | File | `add_action` | `add_filter` | Total |
 |------|-------------|-------------|-------|
 | `torob-scraper.php` | 6 | 2 | 8 |
-| `admin/ajax-handler.php` | 15 | 1 | 16 |
+| `admin/ajax-handler.php` | 16 | 1 | 17 |
 | `includes/meta-box.php` | 3 | 1 | 4 |
 | `includes/rest-api.php` | 1 | 0 | 1 |
 | `includes/lists-post-type.php` | 3 | 0 | 3 |
 | All other files | 0 | 0 | 0 |
-| **Total** | **28** | **4** | **32** |
+| **Total** | **29** | **4** | **33** |
 
 > Note: `torob-scraper.php:84` is a dynamic `add_action` inside a closure — the hook name is constructed at runtime as `torob_scraper_run_job_{id}`. It is counted once in the table above but executes once per cron job at runtime.
 
@@ -177,13 +178,35 @@ The plugin registers **32 `add_action` calls**, **4 `add_filter` calls**, **1 RE
 
 ### 4.3 Nonce Usage in AJAX
 
-| JS File | Nonce Variable | Nonce Action | PHP Verification |
-|---------|---------------|-------------|-----------------|
-| `admin-scripts.js` | `torob_scraper_vars.nonce` | `torob-scraper-nonce` | `check_ajax_referer('torob-scraper-nonce', 'security')` in handlers |
-| `dashboard.js` (bulk) | `torobScraper.nonce` | `torob-scraper-nonce` | `check_ajax_referer('torob-scraper-nonce', 'security')` in handlers |
-| `dashboard.js` (cron) | `torobScraper.cron_nonce` | `torob_cron_nonce` | `check_ajax_referer('torob_cron_nonce', '_ajax_nonce')` in cron handlers |
-| `dashboard-products-table.php` | `torobScraper.nonce` | `torob-scraper-nonce` | `check_ajax_referer('torob-scraper-nonce', 'security')` in handlers |
-| `dashboard-products-table.php` (delete cron) | **None** | — | **No nonce sent** — `ajax-handler.php:724` also does not verify nonce |
+**Nonce definitions** (`torob-scraper.php:30-35`):
+
+| Localized Variable | Nonce Action | Created By |
+|-------------------|-------------|------------|
+| `torobScraper.nonce` | `apply_prices` | `wp_create_nonce('apply_prices')` |
+| `torobScraper.list_nonce` | `torob-scraper-nonce` | `wp_create_nonce('torob-scraper-nonce')` |
+| `torobScraper.cron_nonce` | `torob_cron_nonce` | `wp_create_nonce('torob_cron_nonce')` |
+
+**AJAX caller → handler nonce verification:**
+
+| JS Caller | Action Sent | Nonce Variable Used | Nonce Action Value | Handler Verification | Match? |
+|-----------|------------|--------------------|--------------------|--------------------|--------|
+| `dashboard.js:64` | `torob_scraper_bulk_action` | `torobScraper.nonce` | `apply_prices` | `check_ajax_referer('apply_prices', 'security')` at `ajax-handler.php:44` | ✅ |
+| `dashboard-products-table.php:887` | `torob_scraper_bulk_action` | `torobScraper.list_nonce` | `torob-scraper-nonce` | `check_ajax_referer('apply_prices', 'security')` at `ajax-handler.php:44` | ❌ **MISMATCH** |
+| `dashboard.js` (cron) | `torob_scraper_add_cron_job`, etc. | `torobScraper.cron_nonce` | `torob_cron_nonce` | `check_ajax_referer('torob_cron_nonce', '_ajax_nonce')` in cron handlers | ✅ |
+| `dashboard-products-table.php` (scrap list) | `torob_scraper_get_scrap_lists`, etc. | `torobScraper.list_nonce` | `torob-scraper-nonce` | `check_ajax_referer('torob-scraper-nonce', 'security')` in scrap list handlers | ✅ |
+| `dashboard-products-table.php` (delete cron) | `torob_scraper_delete_cron_job` | **None** | — | **No nonce verification** at `ajax-handler.php:724` | N/A |
+
+> **Finding H-11 — Nonce Mismatch in `dashboard-products-table.php` [STATIC CODE EVIDENCE]**
+>
+> The inline JS at `dashboard-products-table.php:886-887` calls `torob_scraper_bulk_action` using `torobScraper.list_nonce` (nonce action `torob-scraper-nonce`). However, the handler at `ajax-handler.php:44` verifies `check_ajax_referer('apply_prices', 'security')`, which expects a nonce created with action `apply_prices`.
+>
+> Because the nonce action values differ, `check_ajax_referer()` will fail and the AJAX request will be rejected with a `-1` (nonce verification failed) response.
+>
+> The `dashboard.js:64` caller uses `torobScraper.nonce` (nonce action `apply_prices`), which correctly matches the handler.
+>
+> **Impact:** The "بررسی" (check) button in the products table (the `else` branch at `dashboard-products-table.php:884-898`) is non-functional due to the nonce mismatch. This is a separate functional issue from the five missing AJAX handlers (H-02). The `action === 'apply_prices'` branch (line 870) is already non-functional for a different reason — it calls `torob_scraper_bulk_apply_prices` which has no handler (H-02, item 5).
+>
+> **Note:** This is not a security vulnerability — the nonce check is working correctly and rejecting an invalid nonce. It is a functional bug caused by using the wrong nonce variable.
 
 > **Note:** The `torob_scraper_delete_cron_job` handler (`ajax-handler.php:724`) has a `current_user_can('manage_options')` check but **no nonce verification**. The JS caller (`dashboard.js:279`) also does not send a nonce. This is a CSRF gap (already documented in Stage 2.2 security audit).
 
@@ -453,30 +476,43 @@ case 'check_apply':
 
 ### 8.2 Execution Time Analysis
 
-WP-Cron runs in the same PHP process as the HTTP request that triggers it. The total execution time for a `check_apply` job is:
+Standard WP-Cron dispatches scheduled work through a separate HTTP request to `wp-cron.php`. When a visitor's request triggers a cron tick, WordPress makes an internal HTTP request (via `wp_remote_get()` or `fsockopen()`) to `wp-cron.php`, which runs in its own PHP process with its own `max_execution_time` limit. The visitor's original request does not execute the cron callbacks.
+
+The total execution time for a `check_apply` job within the `wp-cron.php` request is:
 
 | Phase | Time | Detail |
 |-------|------|--------|
-| Check phase | N × T_http | N = number of products, T_http = time per HTTP request (up to 15s timeout in `scraper.php`) |
+| Check phase | N × T_product | N = number of products, T_product = time to fetch price for one product (see below) |
 | Sleep | 10s | Fixed blocking delay |
 | Apply phase | N × T_wc | N = number of products, T_wc = time per WooCommerce price update (fast, ~ms) |
-| **Total** | **N × T_http + 10s + N × T_wc** | |
+| **Total** | **N × T_product + 10s + N × T_wc** | |
 
-**Example scenarios:**
+**Per-product HTTP time (T_product):**
 
-| Products | T_http (avg) | Total Time | Typical `max_execution_time` | Result |
-|----------|-------------|------------|------------------------------|--------|
+The scraper (`scraper.php:42-66`) loops through all active proxy services in round-robin order until one returns a valid price or all are exhausted. Each `wp_remote_get()` call has a 15-second timeout. Therefore:
+
+- **Best case:** The first proxy service returns a valid price → T_product ≈ response time (typically 1-5s).
+- **Worst case:** All S active proxy services fail → T_product ≈ S × 15s.
+- **General case:** If the K-th service succeeds (after K-1 failures) → T_product ≈ (K-1) × 15s + response time.
+
+With S active proxy services, the maximum time per product is S × 15s, not 15s.
+
+**Example scenarios (S = 2 active proxy services):**
+
+| Products | T_product (avg) | Total Time | Typical `max_execution_time` | Result |
+|----------|----------------|------------|------------------------------|--------|
 | 5 | 3s | 25s | 30s | Barely fits |
 | 10 | 3s | 40s | 30s | **TIMEOUT** |
-| 10 | 15s (worst) | 160s | 30s | **TIMEOUT** |
+| 10 | 30s (worst: 2×15s) | 310s | 30s | **TIMEOUT** |
 | 50 | 3s | 160s | 30s | **TIMEOUT** |
 
 ### 8.3 Impact
 
-1. **PHP timeout kills the job mid-execution:** If `max_execution_time` is exceeded (commonly 30-120s on shared hosting), PHP terminates the process. The `apply` phase may never complete.
-2. **No partial state saved:** The `last_run` timestamp is updated only after the entire switch block completes. If the job is killed during the apply phase, `last_run` is not updated, and the next cron run will retry from scratch.
-3. **No error logging for timeout:** PHP fatal errors from timeout are not caught by the plugin's logging. The job silently fails.
-4. **The `sleep(10)` appears to be a workaround** for a timing issue (possibly waiting for the proxy to cache the result), but it is a blocking operation that makes the cron job unreliable for any list larger than a few products.
+1. **PHP timeout kills the job mid-execution:** If `max_execution_time` is exceeded (commonly 30-120s on shared hosting), PHP terminates the `wp-cron.php` process. The `apply` phase may never complete.
+2. **Partial product updates persist:** Product price updates are performed incrementally — each product is updated and saved as it is processed. Updates completed before the timeout **do persist** in the database. This means a timeout can leave the product list in a partially updated state: some products have new prices, others retain old prices.
+3. **`last_run` metadata may remain stale:** The `last_run` timestamp is updated only after the entire action switch block completes. If the job is killed mid-execution, `last_run` is not updated. The next cron run will retry from scratch, re-processing products that were already updated.
+4. **No error logging for timeout:** PHP fatal errors from timeout are not caught by the plugin's logging. The job silently fails.
+5. **The `sleep(10)` appears to be a workaround** for a timing issue (possibly waiting for the proxy to cache the result), but it is a blocking operation that makes the cron job unreliable for any list larger than a few products.
 
 ### 8.4 Recommendation
 
@@ -621,6 +657,7 @@ The `cron_schedules` filter at `ajax-handler.php:648-670` reads all cron jobs an
 | H-08 | `cron_schedules` filter reads all jobs on every applicable request | Low | E/10.5 |
 | H-09 | `admin_enqueue_scripts` registered in two files | Informational | 10.3 |
 | H-10 | `init` hook used 3 times at same priority | Informational | 10.2 |
+| H-11 | Nonce mismatch: `dashboard-products-table.php` uses `list_nonce` for `torob_scraper_bulk_action`, handler expects `apply_prices` nonce | Medium | B/4.3 |
 
 
 ---
@@ -632,11 +669,12 @@ The `cron_schedules` filter at `ajax-handler.php:648-670` reads all cron jobs an
 | 1 | H-01 | Either register `torob_scraper_run_auto_update()` to `torob_scraper_cron_event` (if the legacy cron is still needed) or remove the scheduling code and the `updater.php` file entirely. The legacy cron is superseded by the custom job system. |
 | 2 | H-02 | Either implement the 5 missing AJAX handlers or remove the dead JS code. The 4 in `admin-scripts.js` suggest the product edit page was partially migrated to the dashboard but the old JS was not cleaned up. The 1 in `dashboard-products-table.php` (`torob_scraper_bulk_apply_prices`) appears to be a duplicate of `torob_scraper_bulk_action` with a different action name. |
 | 3 | H-03 | Remove `sleep(10)` or replace with a non-blocking mechanism. If the delay is needed for proxy caching, use a transient-based approach or split into two cron jobs. |
-| 4 | H-06 | Add `wp_clear_scheduled_hook()` for all custom job hooks in the deactivation handler. Iterate `torob_scraper_cron_jobs` and clear each `torob_scraper_run_job_{id}` event. |
-| 5 | H-04 | Scope the `admin_notices` handler to plugin pages only. Check `get_current_screen()` or the `$hook` parameter. |
-| 6 | H-05 | Wrap the cron job callback registration in a `DOING_CRON` check to avoid registering callbacks on non-cron requests. |
-| 7 | H-07 | Remove the `product_id` parameter from the REST route or use it (e.g., to log which product was checked). |
-| 8 | H-08 | Cache the cron jobs in a transient or static variable to avoid repeated option reads in the `cron_schedules` filter. |
+| 4 | H-11 | Change `dashboard-products-table.php:887` to use `torobScraper.nonce` instead of `torobScraper.list_nonce` when calling `torob_scraper_bulk_action`. Alternatively, change the handler to accept both nonce actions. |
+| 5 | H-06 | Add `wp_clear_scheduled_hook()` for all custom job hooks in the deactivation handler. Iterate `torob_scraper_cron_jobs` and clear each `torob_scraper_run_job_{id}` event. |
+| 6 | H-04 | Scope the `admin_notices` handler to plugin pages only. Check `get_current_screen()` or the `$hook` parameter. |
+| 7 | H-05 | Wrap the cron job callback registration in a `DOING_CRON` check to avoid registering callbacks on non-cron requests. |
+| 8 | H-07 | Remove the `product_id` parameter from the REST route or use it (e.g., to log which product was checked). |
+| 9 | H-08 | Cache the cron jobs in a transient or static variable to avoid repeated option reads in the `cron_schedules` filter. |
 
 ---
 

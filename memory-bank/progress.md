@@ -6,7 +6,7 @@
 
 | Date | Task | Branch | Status |
 |------|------|--------|--------|
-| 2026-12-27 | Stage 2.4 — Hooks, API, and Cron Audit (10 findings) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
+| 2026-12-27 | Stage 2.4 — Hooks, API, and Cron Audit (11 findings) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
 | 2026-12-27 | Stage 2.3 — Business Logic & Pricing Audit (15 findings) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
 | 2026-12-27 | Stage 2.2 — Security Audit (14 findings) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
 | 2026-12-27 | Stage 2.1 — Source Inventory and Architecture Mapping | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
