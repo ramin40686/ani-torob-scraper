@@ -117,10 +117,23 @@ The following principles govern all remediation work in this plan:
 
 ### 3.1 Security First
 
-- Every entry point (AJAX, REST, form POST, cron) must verify **both** nonce and capability.
-- No user-supplied data reaches the database or output without sanitization and escaping.
+Security requirements are defined per entry-point type. The blanket statement "every entry point must verify both nonce and capability" is **not** applicable to all entry points — the correct policy is:
+
+| Entry-Point Type | Authentication | Nonce | Capability | Rationale |
+|-----------------|---------------|-------|------------|-----------|
+| Admin form POST | `is_admin()` + logged-in user | `check_admin_referer()` | `manage_options` | User-initiated state change; nonce prevents CSRF, capability prevents privilege escalation. |
+| Authenticated AJAX (`wp_ajax_`) | Logged-in user (WordPress session) | `check_ajax_referer()` | `manage_options` or `edit_products` | User-initiated state change; nonce prevents CSRF, capability prevents privilege escalation. |
+| Public AJAX (`wp_ajax_nopriv_`) | None | `check_ajax_referer()` | N/A (no user) | **Not used in this plugin.** If added in the future, nonce is mandatory; capability is not applicable. |
+| REST API | Cookie auth (WordPress session) | N/A (REST uses `permission_callback`) | `edit_products` or `manage_options` | REST API uses `permission_callback` instead of nonce. The callback must check capability. |
+| Cron callbacks | `DOING_CRON` constant | N/A | N/A (system context) | Cron runs in a system context with no user session. `DOING_CRON` is a **context indicator**, not authentication or authorization. The callback must be registered only for valid, owner-configured jobs. No nonce is applicable because there is no user request. |
+| Internal function calls | N/A | N/A | N/A | Internal calls between plugin functions do not require nonce or capability checks. The security boundary is at the entry point. |
+
+**Key clarifications:**
+
+- `DOING_CRON` is **not** authentication or authorization by itself. It is a constant that indicates the current execution context is a WP-Cron run. The security model for cron relies on: (1) the callback being registered only for valid jobs, (2) the job data being stored in a protected option, and (3) the cron event being scheduled only by authorized admin actions.
+- Nonce requirements do **not** apply to cron callbacks or internal function calls.
 - The unauthenticated POST handler (SEC-014) is the highest priority — it must be fixed before any other work.
-- Defense in depth: even if a nonce is available, the capability check is mandatory.
+- Defense in depth: even if a nonce is available, the capability check is mandatory for all user-initiated entry points.
 
 ### 3.2 Single Source of Truth
 
@@ -278,12 +291,16 @@ Internal logic:
 
 ### 5.4 Security Architecture
 
+The following table summarizes the security controls for each entry-point type. This table is consistent with the per-entry-point policy defined in Section 3.1.
+
 | Entry Point | Authentication | Nonce | Capability |
 |-------------|---------------|-------|------------|
 | Dashboard form POST | `is_admin()` | `check_admin_referer('torob-scraper-dashboard', 'nonce')` | `manage_options` |
 | All 15 AJAX handlers | `wp_ajax_` (logged-in) | `check_ajax_referer()` | `manage_options` or `edit_products` |
-| REST `POST /torob/v1/check` | Cookie auth | N/A (REST) | `edit_products` |
-| Cron callbacks | `DOING_CRON` | N/A | N/A (system) |
+| REST `POST /torob/v1/check` | Cookie auth | N/A (REST uses `permission_callback`) | `edit_products` |
+| Cron callbacks | `DOING_CRON` (context indicator, not authentication) | N/A (no user request) | N/A (system context) |
+
+**Note:** `DOING_CRON` is a context indicator, not an authentication or authorization mechanism. The security model for cron relies on the callback being registered only for valid, owner-configured jobs (see Section 3.1 for the full policy).
 
 ### 5.5 Cron Architecture (Post-Remediation)
 
@@ -835,7 +852,7 @@ All existing option names remain unchanged:
 | 2.7 | Add currency product logging | BL-07 | S |
 | 2.8 | Remove `round($val, -3)` | BL-08 | S |
 | 2.9 | Remove global discount overwrite in meta-box | BL-14 | S |
-| 2.10 | Fix malformed HTML in products table | H-09 | M |
+| 2.10 | Fix malformed HTML in products table | P-04 | M |
 | 2.11 | Fix nonce mismatch in bulk action | H-11 | S |
 | 2.12 | Remove legacy cron or hook it | H-01 | M |
 | 2.13 | Remove dead JS (5 AJAX calls) | H-02 | S |
@@ -872,20 +889,38 @@ All existing option names remain unchanged:
 | 3.19 | Remove global admin footer modification | COMPAT-07 | S |
 | 3.20 | Add `min-prices.php` loading comment | COMPAT-10 | S |
 
+**SSRF Evidence Boundary (Tasks 3.9, 3.14):**
+
+The Stage 2.2 security audit (SEC-008, SEC-012) distinguishes two categories of SSRF risk:
+
+1. **WordPress-side direct SSRF:** Architecturally **not possible** in this plugin. The plugin does not make direct HTTP requests to user-supplied URLs. All HTTP requests go through the proxy service.
+2. **Proxy-side SSRF:** **UNVERIFIED**. The proxy service is a third-party service whose source code is not available. It is unknown whether the proxy service validates the target URL before making the request.
+
+`wp_http_validate_url()` on the WordPress side validates the URL format and blocks certain schemes (e.g., `file://`, `gopher://`), but it does **not** resolve the unverified proxy-side risk. The validation is a defense-in-depth measure that:
+- Prevents malformed or unexpected URL schemes from reaching the proxy.
+- Provides a WordPress-side audit trail of what URLs were submitted.
+- Does **not** guarantee that the proxy service will not make requests to internal network addresses.
+
+Tasks 3.9 and 3.14 should be understood as WordPress-side validation only. The proxy-side SSRF risk remains unverified and is out of scope for this remediation plan.
+
 ### Tier 4 — Low (Do Last)
 
 | # | Task | Findings | Effort |
 |---|------|----------|--------|
-| 4.1 | Standardize debug mode check | P-15 | S |
-| 4.2 | Standardize log format | P-16 | S |
-| 4.3 | Standardize log trimming | P-17 | S |
-| 4.4 | Standardize log file path | P-18 | S |
+| 4.1 | Standardize debug mode check | P-05 | S |
+| 4.2 | Standardize log format | Optional Improvement — No supporting audit finding | S |
+| 4.3 | Standardize log trimming | P-11 | S |
+| 4.4 | Standardize log file path | P-22 | S |
 | 4.5 | Add `wp_http_validate_url()` to all HTTP calls | SEC-001 (extended) | M |
 | 4.6 | Add `wp_unslash()` to `$_GET` access | SEC-009 (extended) | S |
 | 4.7 | Add `esc_html()` to remaining unescaped output | SEC-011 (extended) | M |
 | 4.8 | Add `wp_kses_post()` to rich text output | SEC-011 (extended) | S |
 | 4.9 | Add `sanitize_text_field()` to all text inputs | SEC-009 (extended) | M |
 | 4.10 | Add `intval()` to all numeric inputs | SEC-009 (extended) | S |
+
+**SSRF Evidence Boundary (Task 4.5):**
+
+Task 4.5 extends the `wp_http_validate_url()` validation to all HTTP call sites, including the `torob_test_scraper_ajax` handler (SEC-001). The same evidence boundary applies as documented for Tasks 3.9 and 3.14: this is WordPress-side validation only and does not resolve the unverified proxy-side SSRF risk.
 
 ---
 
@@ -1312,6 +1347,92 @@ The following items are explicitly **out of scope** for this remediation plan:
 - Implementing a Web Application Firewall (WAF).
 - Rate limiting for API endpoints.
 - Two-factor authentication for admin access.
+
+---
+
+## 18. Validation Record
+
+**Date:** 2026-12-29
+**Validator:** Cline
+**Scope:** Cross-reference of all 55 backlog tasks against the 6 Stage 2 audit reports.
+
+**Task Classification Summary:** Of the 55 backlog tasks, 54 are audit-driven remediation tasks (mapped to one or more Stage 2 findings) and 1 is an optional code-quality improvement with no supporting audit finding (Task 4.2). The total backlog count remains 55; the audit-driven remediation count is 54.
+
+### 18.1 Task Reference Corrections
+
+The following task-to-finding reference errors were identified and corrected during validation:
+
+| Task | Original Reference | Corrected Reference | Reason |
+|------|-------------------|---------------------|--------|
+| 2.10 | H-09 | P-04 | H-09 is about `admin_enqueue_scripts` registered in two files. P-04 is the correct finding for malformed HTML in `dashboard-products-table.php`. |
+| 4.1 | P-15 | P-05 | P-15 is about redundant ABSPATH check in `min-prices.php`. P-05 is the correct finding for debug mode checked with three different truthiness patterns. |
+| 4.2 | P-16 | Optional Improvement — No supporting audit finding | P-16 is about four ABSPATH checks in `dashboard-products-table.php`. No Stage 2 audit finding specifically addresses "log format" inconsistency. Task reclassified as an optional, independent code-quality improvement. It is not a remediation of any identified Stage 2 finding and is excluded from the count of audit-driven remediation tasks. |
+| 4.3 | P-17 | P-11 | P-17 is about `$_POST` without `wp_unslash()` (category filter). P-11 is the correct finding for non-atomic log trimming. |
+| 4.4 | P-18 | P-22 | P-18 is about `$_POST` without `wp_unslash()` (search term). P-22 is the correct finding for log files in `admin/` and `includes/` directories. |
+
+### 18.2 Security Policy Consistency
+
+Section 3.1 originally stated: "Every entry point (AJAX, REST, form POST, cron) must verify **both** nonce and capability." This was inconsistent with Section 5.4, which listed Cron callbacks with "N/A" for both nonce and capability.
+
+**Resolution:** Section 3.1 was revised to define security requirements per entry-point type. The new policy distinguishes:
+- Admin form POST: nonce + capability required
+- Authenticated AJAX: nonce + capability required
+- Public AJAX: nonce required, capability N/A (not used in this plugin)
+- REST API: `permission_callback` with capability check (no nonce)
+- Cron callbacks: `DOING_CRON` is a context indicator, not authentication; no nonce or capability required
+- Internal function calls: no nonce or capability required
+
+Section 5.4 was updated to be consistent with the revised Section 3.1.
+
+### 18.3 SSRF Evidence Boundary
+
+Tasks 3.9, 3.14, and 4.5 involve `wp_http_validate_url()` validation. The Stage 2.2 security audit (SEC-008, SEC-012) distinguishes:
+- **WordPress-side direct SSRF:** Architecturally not possible (plugin does not make direct HTTP requests to user-supplied URLs).
+- **Proxy-side SSRF:** UNVERIFIED (third-party service, source not available).
+
+Clarification notes were added to Section 12 (Tier 3 and Tier 4) to make explicit that `wp_http_validate_url()` is a WordPress-side defense-in-depth measure that does not resolve the unverified proxy-side SSRF risk.
+
+### 18.4 Finding Count Verification
+
+The finding distribution in Section 2.1 was verified against the 6 Stage 2 audit reports:
+
+| Stage | Findings | Critical | High | Medium | Low | Info | Verified |
+|-------|----------|----------|------|--------|-----|------|----------|
+| 2.2 Security | 14 | 1 | 3 | 4 | 4 | 2 | ✓ |
+| 2.3 Business Logic | 15 | 0 | 3 | 4 | 6 | 2 | ✓ |
+| 2.4 Hooks/API/Cron | 11 | 0 | 3 | 4 | 2 | 2 | ✓ |
+| 2.5 Integrations/Compat | 21 | 0 | 0 | 7 | 8 | 6 | ✓ |
+| 2.6 Performance/Quality | 22 | 0 | 2 | 12 | 6 | 2 | ✓ |
+| **Total** | **83** | **1** | **11** | **31** | **26** | **14** | ✓ |
+
+All counts match the authoritative audit reports.
+
+### 18.5 Owner Decisions Preserved
+
+The following 5 owner decisions remain explicitly unresolved and are not addressed by this validation:
+
+1. Legacy cron: remove or hook? (Section 15.8, Item 1)
+2. Global admin footer: keep or remove? (Section 15.8, Item 2)
+3. Version numbers for plugin header (Section 15.8, Item 3)
+4. Batch size for cron (Section 15.8, Item 4)
+5. `min-prices.php` future use (Section 15.8, Item 5)
+
+### 18.6 Validation Checklist
+
+| # | Check | Status |
+|---|-------|--------|
+| 1 | All 55 tasks cross-referenced against audit reports | ✓ |
+| 2 | Task 2.10 reference corrected (H-09 → P-04) | ✓ |
+| 3 | Task 4.1 reference corrected (P-15 → P-05) | ✓ |
+| 4 | Task 4.2 reclassified as Optional Improvement (no supporting audit finding) | ✓ |
+| 5 | Task 4.3 reference corrected (P-17 → P-11) | ✓ |
+| 6 | Task 4.4 reference corrected (P-18 → P-22) | ✓ |
+| 7 | Section 3.1 security policy revised for consistency with Section 5.4 | ✓ |
+| 8 | Section 5.4 updated to be consistent with revised Section 3.1 | ✓ |
+| 9 | SSRF evidence boundary clarified for Tasks 3.9, 3.14, 4.5 | ✓ |
+| 10 | Finding counts verified against all 6 audit reports | ✓ |
+| 11 | 5 owner decisions remain explicitly unresolved | ✓ |
+| 12 | No code changes made (documentation only) | ✓ |
 
 ---
 

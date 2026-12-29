@@ -6,7 +6,9 @@
 
 | Date | Task | Branch | Status |
 |------|------|--------|--------|
-| 2026-12-29 | Architecture and Remediation Plan (17 sections, 1318 lines) | `chore/technical-audit-roadmap` | DRAFTED (awaiting owner review) |
+| 2026-12-29 | Task 4.2 reclassified as Optional Improvement (no supporting audit finding) | `chore/technical-audit-roadmap` | COMPLETE (P-16 reference removed, task excluded from audit-driven count: 54/55) |
+| 2026-12-29 | Architecture and Remediation Plan validation and correction (18 sections, ~1436 lines) | `chore/technical-audit-roadmap` | COMPLETE (5 task reference errors fixed, security policy revised, SSRF boundary clarified, finding counts verified) |
+| 2026-12-29 | Architecture and Remediation Plan (17 sections, 1318 lines) | `chore/technical-audit-roadmap` | DRAFTED (superseded by validation above) |
 | 2026-12-28 | Stage 2.5 evidence review (Navasan/Navasan Lite source inspection) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
 | 2026-12-27 | Stage 2.5 — Integrations and Compatibility Audit (21 findings) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
 | 2026-12-27 | Stage 2.4 — Hooks, API, and Cron Audit (11 findings) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
@@ -45,7 +47,7 @@
 | Documentation review and owner decisions (P01–P03) | ✅ Complete (commit `425b509`, 2026-12-26) |
 | Project roadmap integrated at repository root | ✅ Complete (2026-12-27, committed and pushed) |
 | Phase 2: Technical source-code audit | ✅ Complete (all 6 stages + final report, 83 findings) |
-| Phase 3: Architecture & Remediation Plan | ⏳ IN PROGRESS (plan drafted, awaiting owner review) |
+| Phase 3: Architecture & Remediation Plan | ⏳ IN PROGRESS (plan validated and corrected, awaiting owner review) |
 | Phase 4: Implementation | ⏳ Not started (requires plan approval) |
 
 ## Important Historical Outcomes

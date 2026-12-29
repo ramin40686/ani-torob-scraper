@@ -13,7 +13,7 @@ Phase 3 (Architecture & Remediation Plan) — IN PROGRESS (plan document drafted
 
 ## Current Task
 
-Architecture and remediation plan document drafted at `reports/design/architecture-and-remediation-plan.md` (17 sections, 1318 lines). Awaiting owner review and approval before implementation begins.
+Architecture and remediation plan document validated and corrected at `reports/design/architecture-and-remediation-plan.md` (18 sections, ~1436 lines). Validation completed 2026-12-29: 5 task reference errors corrected, security policy inconsistency resolved, SSRF evidence boundary clarified, finding counts verified. Awaiting owner review and approval before implementation begins.
 
 ## Completed Work
 
@@ -30,8 +30,8 @@ Architecture and remediation plan document drafted at `reports/design/architectu
 - Stage 2.2: Security Audit — COMPLETE (report: `reports/audits/2026-12-27-security-audit.md`). 14 findings: 1 Critical, 3 High, 4 Medium, 4 Low, 2 Informational.
 - Stage 2.3: Business Logic & Pricing Audit — COMPLETE (report: `reports/audits/2026-12-27-business-logic-audit.md`). 15 findings: 3 High, 4 Medium, 6 Low, 2 Informational.
 - Stage 2.4: Hooks, API, and Cron Audit — COMPLETE (report: `reports/audits/2026-12-27-hooks-api-cron-audit.md`). 11 findings: 3 High, 4 Medium, 2 Low, 2 Informational.
-- Stage 2.5: Integrations and Compatibility Audit — COMPLETE (report: `reports/audits/2026-12-27-integrations-compatibility-audit.md`). 21 findings: 0 High, 8 Medium, 6 Low, 7 Informational.
-- Stage 2.6: Performance, Code Quality & Consolidated Report — COMPLETE (report: `reports/audits/2026-12-27-performance-code-quality-audit.md`). 21 findings: 0 High, 8 Medium, 6 Low, 7 Informational.
+- Stage 2.5: Integrations and Compatibility Audit — COMPLETE (report: `reports/audits/2026-12-27-integrations-compatibility-audit.md`). 21 findings: 0 High, 7 Medium, 8 Low, 6 Informational.
+- Stage 2.6: Performance, Code Quality & Consolidated Report — COMPLETE (report: `reports/audits/2026-12-27-performance-quality-audit.md`). 22 findings: 2 High, 12 Medium, 6 Low, 2 Informational.
 - Phase 2 Final Report — COMPLETE (report: `reports/audits/2026-12-27-technical-audit-final-report.md`). 83 total findings.
 - Architecture and Remediation Plan — DRAFTED (document: `reports/design/architecture-and-remediation-plan.md`). 17 sections covering target architecture, pricing engine spec, security remediation, integration/compatibility, data/hooks/AJAX/REST/cron fixes, performance, backward compatibility, prioritized backlog, implementation sequence, verification strategy, unresolved risks, exit criteria, and out-of-scope items.
 
@@ -74,9 +74,11 @@ Architecture and remediation plan document drafted at `reports/design/architectu
 
 ## Recent Changes
 
+- 2026-12-29: Task 4.2 reclassified as "Optional Improvement — No supporting audit finding." Removed unsupported P-16 reference. Task is not a remediation of any Stage 2 finding and is excluded from the audit-driven remediation count (54 of 55 tasks are audit-driven). Validation record (Section 18) updated with task classification summary.
+- 2026-12-29: Architecture and remediation plan validated and corrected — 5 task reference errors fixed (Tasks 2.10, 4.1, 4.2, 4.3, 4.4), Section 3.1 security policy revised for consistency with Section 5.4, SSRF evidence boundary clarified for Tasks 3.9/3.14/4.5, finding counts verified against all 6 audit reports, validation record added as Section 18. Document now has 18 sections.
 - 2026-12-29: Architecture and remediation plan drafted — 17 sections, 1318 lines. Covers target architecture, unified pricing engine spec, security remediation (14 findings), integration/compatibility, data/hooks/AJAX/REST/cron fixes, performance, backward compatibility, prioritized backlog (4 tiers, 55 tasks), implementation sequence (6 phases), verification strategy, unresolved risks (7 items), exit criteria, and out-of-scope items. Document: `reports/design/architecture-and-remediation-plan.md`.
 - 2026-12-28: Stage 2.5 evidence review — Navasan (v7.12.0) and Navasan Lite (v1.2.4) source archives inspected. Key findings: Navasan Lite compatibility confirmed (same CPT/meta keys), bidirectional dependency discovered (Navasan Lite reads/writes Torob Scraper min price keys), main Navasan's WooCommerce.php is ionCube-encrypted, HPOS feature identifier corrected to `'custom_order_tables'`. Report updated.
-- 2026-12-27: Stage 2.5 Integrations and Compatibility Audit finalized — 21 findings (0 High, 8 Medium, 6 Low, 7 Informational). Key issues: no plugin detection for Navasan/Navasan Lite, currency rate from 3 sources, no version declarations in plugin header, no HPOS declaration. Report: `reports/audits/2026-12-27-integrations-compatibility-audit.md`.
+- 2026-12-27: Stage 2.5 Integrations and Compatibility Audit finalized — 21 findings (0 High, 7 Medium, 8 Low, 6 Informational). Key issues: no plugin detection for Navasan/Navasan Lite, currency rate from 3 sources, no version declarations in plugin header, no HPOS declaration. Report: `reports/audits/2026-12-27-integrations-compatibility-audit.md`.
 - 2026-12-27: Stage 2.4 Hooks, API, and Cron Audit finalized — 11 findings (3 High, 4 Medium, 2 Low, 2 Informational). Key issues: legacy cron dead (no callback), 5 dead AJAX actions, `sleep(10)` timeout risk, nonce mismatch in products table. Report: `reports/audits/2026-12-27-hooks-api-cron-audit.md`.
 - 2026-12-27: Stage 2.3 Business Logic & Pricing Audit finalized — 15 findings (3 High, 4 Medium, 6 Low, 2 Informational). Key issues: display/apply guard mismatch, discount fallback inconsistency, dashboard variable-product guard bug. Report: `reports/audits/2026-12-27-business-logic-audit.md`.
 - 2026-12-27: Stage 2.2 Security Audit finalized — 14 findings (1 Critical, 3 High, 4 Medium, 4 Low, 2 Informational). Corrections: SQL inventory (6 queries), SEC-002 Vector A removed (not exploitable), SEC-014 terminology refined. Report: `reports/audits/2026-12-27-security-audit.md`.
