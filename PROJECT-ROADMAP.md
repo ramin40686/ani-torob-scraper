@@ -65,8 +65,8 @@ The work must preserve the plugin's intended business behavior unless the owner 
 |---|---|---|---|
 | 0 | Repository Bootstrap and Baseline | Establish Git repository, original source baseline, and project rules | COMPLETE |
 | 1 | Rules and Memory Bank | Establish Cline rules, project context, and operating procedures | COMPLETE |
-| 2 | Technical Source-Code Audit | Perform a comprehensive read-only technical audit | IN PROGRESS — Stages 2.1–2.5 COMPLETE |
-| 3 | Architecture and Remediation Design | Define approved target architecture and prioritized fixes | NOT STARTED |
+| 2 | Technical Source-Code Audit | Perform a comprehensive read-only technical audit | COMPLETE (all 6 stages + final report, 83 findings) |
+| 3 | Architecture and Remediation Design | Define approved target architecture and prioritized fixes | IN PROGRESS (plan drafted, awaiting owner review) |
 | 4 | Implementation and Refactoring | Implement approved fixes in controlled increments | NOT STARTED |
 | 5 | Verification and Regression Testing | Verify functionality, security, compatibility, and regression behavior | NOT STARTED |
 | 6 | Release Preparation | Prepare a reviewed, documented, and deployable release | NOT STARTED |
@@ -521,7 +521,7 @@ Phase 2 completion does not authorize implementation.
 
 # 5. Phase 3 — Architecture and Remediation Design
 
-**Status:** NOT STARTED — requires separate owner approval.
+**Status:** IN PROGRESS — plan drafted at `reports/design/architecture-and-remediation-plan.md` (17 sections, 1318 lines). Awaiting owner review and approval.
 
 Objective:
 
@@ -673,15 +673,17 @@ As of 2026-12-28:
 | Phase 2 Stage 2.3 | COMPLETE (2026-12-27) |
 | Phase 2 Stage 2.4 | COMPLETE (2026-12-27) |
 | Phase 2 Stage 2.5 | COMPLETE (2026-12-27, evidence review 2026-12-28) |
-| Source-code audit | IN PROGRESS (Stages 2.1–2.5 complete, awaiting owner review of Stage 2.5) |
+| Phase 2 Stage 2.6 | COMPLETE (2026-12-27) |
+| Phase 2 Final Report | COMPLETE (2026-12-27, 83 findings) |
+| Source-code audit | COMPLETE (all 6 stages + final report) |
 | Production modifications | NOT authorized by this roadmap |
-| Phase 3 architecture | NOT STARTED |
-| Implementation | NOT STARTED |
+| Phase 3 architecture | IN PROGRESS (plan drafted, awaiting owner review) |
+| Implementation | NOT STARTED (requires plan approval) |
 
 ## Immediate Next Step
 
-Stage 2.5 is complete with evidence review corrections applied (2026-12-28). The report is at `reports/audits/2026-12-27-integrations-compatibility-audit.md`.
+Phase 2 is complete. The architecture and remediation plan is drafted at `reports/design/architecture-and-remediation-plan.md`.
 
-Await owner review of the Stage 2.5 report. Upon approval, execute **Stage 2.6 — Performance, Code Quality, and Consolidated Report** as a separate, bounded, read-only task.
+Await owner review of the plan. Upon approval, begin **Phase 4 — Implementation and Refactoring** starting with Tier 1 security fixes.
 
-Stop after submitting its report and wait for owner review before proceeding to Phase 3.
+Stop after owner review and wait for explicit authorization before beginning implementation.

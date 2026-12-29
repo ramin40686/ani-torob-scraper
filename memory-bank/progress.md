@@ -1,11 +1,12 @@
 # Progress
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 
 ## Completed Work
 
 | Date | Task | Branch | Status |
 |------|------|--------|--------|
+| 2026-12-29 | Architecture and Remediation Plan (17 sections, 1318 lines) | `chore/technical-audit-roadmap` | DRAFTED (awaiting owner review) |
 | 2026-12-28 | Stage 2.5 evidence review (Navasan/Navasan Lite source inspection) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
 | 2026-12-27 | Stage 2.5 — Integrations and Compatibility Audit (21 findings) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
 | 2026-12-27 | Stage 2.4 — Hooks, API, and Cron Audit (11 findings) | `chore/technical-audit-roadmap` | COMPLETE (committed and pushed) |
@@ -25,7 +26,9 @@
 
 | Task | Priority | Blocker |
 |------|----------|---------|
-| Stage 2.6 — Performance, Code Quality & Consolidated Report | High | Owner review of Stage 2.5 report |
+| Owner review of architecture and remediation plan | High | Owner availability |
+| Owner decisions on 5 open items (Section 15.8) | High | Owner availability |
+| Phase 4 implementation (Tier 1 security fixes) | High | Plan approval |
 | Testing on products 13143 and 17028 | Medium | Separate task authorization (outside Phase 2 scope) |
 | Subsequent refactoring and optimization | Low | Audit findings |
 | Merge `chore/phase-0-final-cleanup` into `main` | High | Owner authorization |
@@ -41,9 +44,9 @@
 | Phase 1: Rules and Memory Bank implementation | ✅ Complete (commit `a146767`, pushed and remotely verified) |
 | Documentation review and owner decisions (P01–P03) | ✅ Complete (commit `425b509`, 2026-12-26) |
 | Project roadmap integrated at repository root | ✅ Complete (2026-12-27, committed and pushed) |
-| Phase 2: Technical source-code audit | ⏳ IN PROGRESS (Stages 2.1–2.5 complete) |
-| Phase 3: Architecture | ⏳ Not started (requires owner authorization) |
-| Phase 4: Implementation | ⏳ Not started (requires owner authorization) |
+| Phase 2: Technical source-code audit | ✅ Complete (all 6 stages + final report, 83 findings) |
+| Phase 3: Architecture & Remediation Plan | ⏳ IN PROGRESS (plan drafted, awaiting owner review) |
+| Phase 4: Implementation | ⏳ Not started (requires plan approval) |
 
 ## Important Historical Outcomes
 

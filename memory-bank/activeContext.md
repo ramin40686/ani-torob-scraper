@@ -1,6 +1,6 @@
 # Active Context
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 
 ## Current Phase
 
@@ -8,11 +8,12 @@ Phase 1 (Rules & Memory Bank Implementation) — COMPLETE.
 Documentation review phase — COMPLETE (P01–P03 resolved by owner).
 Novamira CLI connection — ESTABLISHED and VERIFIED.
 Roadmap documentation integration — COMPLETE.
-Phase 2 (Technical Source-Code Audit) — IN PROGRESS (Stages 2.1–2.5 COMPLETE).
+Phase 2 (Technical Source-Code Audit) — COMPLETE (Stages 2.1–2.6 + final report).
+Phase 3 (Architecture & Remediation Plan) — IN PROGRESS (plan document drafted, awaiting owner review).
 
 ## Current Task
 
-None. Stage 2.5 (Integrations and Compatibility Audit) complete with evidence review corrections (2026-12-28). Awaiting owner review before Stage 2.6.
+Architecture and remediation plan document drafted at `reports/design/architecture-and-remediation-plan.md` (17 sections, 1318 lines). Awaiting owner review and approval before implementation begins.
 
 ## Completed Work
 
@@ -30,6 +31,9 @@ None. Stage 2.5 (Integrations and Compatibility Audit) complete with evidence re
 - Stage 2.3: Business Logic & Pricing Audit — COMPLETE (report: `reports/audits/2026-12-27-business-logic-audit.md`). 15 findings: 3 High, 4 Medium, 6 Low, 2 Informational.
 - Stage 2.4: Hooks, API, and Cron Audit — COMPLETE (report: `reports/audits/2026-12-27-hooks-api-cron-audit.md`). 11 findings: 3 High, 4 Medium, 2 Low, 2 Informational.
 - Stage 2.5: Integrations and Compatibility Audit — COMPLETE (report: `reports/audits/2026-12-27-integrations-compatibility-audit.md`). 21 findings: 0 High, 8 Medium, 6 Low, 7 Informational.
+- Stage 2.6: Performance, Code Quality & Consolidated Report — COMPLETE (report: `reports/audits/2026-12-27-performance-code-quality-audit.md`). 21 findings: 0 High, 8 Medium, 6 Low, 7 Informational.
+- Phase 2 Final Report — COMPLETE (report: `reports/audits/2026-12-27-technical-audit-final-report.md`). 83 total findings.
+- Architecture and Remediation Plan — DRAFTED (document: `reports/design/architecture-and-remediation-plan.md`). 17 sections covering target architecture, pricing engine spec, security remediation, integration/compatibility, data/hooks/AJAX/REST/cron fixes, performance, backward compatibility, prioritized backlog, implementation sequence, verification strategy, unresolved risks, exit criteria, and out-of-scope items.
 
 ## Approved Decisions
 
@@ -52,12 +56,15 @@ None. Stage 2.5 (Integrations and Compatibility Audit) complete with evidence re
 
 ## Immediate Next Steps (require explicit owner authorization)
 
-1. Execute Stage 2.6 — Performance, Code Quality, and Consolidated Report (requires owner review of Stage 2.5 report first).
-2. Merge `chore/phase-0-final-cleanup` into `main` (requires explicit owner authorization).
+1. Owner review of architecture and remediation plan (`reports/design/architecture-and-remediation-plan.md`).
+2. Owner decisions on 5 open items (Section 15.8): legacy cron removal, admin footer, version numbers, batch size, min-prices.php purpose.
+3. Begin Phase 4 implementation (Tier 1 security fixes first) after plan approval.
+4. Merge `chore/phase-0-final-cleanup` into `main` (requires explicit owner authorization).
 
 ## Important Boundaries
 
-- Plugin audit is IN PROGRESS (Stages 2.1–2.5 complete).
+- Plugin audit is COMPLETE (all 6 stages + final report).
+- Architecture and remediation plan is DRAFTED (awaiting owner review).
 - Refactoring has NOT started.
 - Product tests have NOT been executed (authorization granted, execution pending separate task).
 - No credentials are stored in project files.
@@ -67,6 +74,7 @@ None. Stage 2.5 (Integrations and Compatibility Audit) complete with evidence re
 
 ## Recent Changes
 
+- 2026-12-29: Architecture and remediation plan drafted — 17 sections, 1318 lines. Covers target architecture, unified pricing engine spec, security remediation (14 findings), integration/compatibility, data/hooks/AJAX/REST/cron fixes, performance, backward compatibility, prioritized backlog (4 tiers, 55 tasks), implementation sequence (6 phases), verification strategy, unresolved risks (7 items), exit criteria, and out-of-scope items. Document: `reports/design/architecture-and-remediation-plan.md`.
 - 2026-12-28: Stage 2.5 evidence review — Navasan (v7.12.0) and Navasan Lite (v1.2.4) source archives inspected. Key findings: Navasan Lite compatibility confirmed (same CPT/meta keys), bidirectional dependency discovered (Navasan Lite reads/writes Torob Scraper min price keys), main Navasan's WooCommerce.php is ionCube-encrypted, HPOS feature identifier corrected to `'custom_order_tables'`. Report updated.
 - 2026-12-27: Stage 2.5 Integrations and Compatibility Audit finalized — 21 findings (0 High, 8 Medium, 6 Low, 7 Informational). Key issues: no plugin detection for Navasan/Navasan Lite, currency rate from 3 sources, no version declarations in plugin header, no HPOS declaration. Report: `reports/audits/2026-12-27-integrations-compatibility-audit.md`.
 - 2026-12-27: Stage 2.4 Hooks, API, and Cron Audit finalized — 11 findings (3 High, 4 Medium, 2 Low, 2 Informational). Key issues: legacy cron dead (no callback), 5 dead AJAX actions, `sleep(10)` timeout risk, nonce mismatch in products table. Report: `reports/audits/2026-12-27-hooks-api-cron-audit.md`.
