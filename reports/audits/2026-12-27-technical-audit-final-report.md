@@ -81,7 +81,24 @@ Each finding ID (SEC-xxx, BL-xx, H-xx, INT-xx, COMPAT-xx, P-xx) represents a **u
 - **Related findings** observe the same underlying code from different audit perspectives (security, business logic, performance, integration). They are distinct because they have: (a) different evidence (different code paths or different aspects of the same code), (b) different impact (e.g., a security vulnerability vs. a performance degradation in the same function), and (c) different remediation requirements (e.g., adding a capability check vs. adding batch limits). Example: SEC-014 (unauthenticated POST handler — security) and INT-09 (direct write to Navasan meta keys — integration) both concern `dashboard-page.php` but require different fixes.
 - **Actual duplicates** would be two findings with identical evidence, identical impact, and identical remediation. No such duplicates exist across the 83 findings. Where two findings share the same code location, they differ in at least one of: scope (which code path or which aspect), impact (security vs. performance vs. correctness), or remediation (what must be changed to resolve the finding).
 
-**No findings were deduplicated.** The total unique findings is the sum of all findings across all stages: 14 + 15 + 11 + 21 + 22 = **83**.
+**ID collision resolutions (Stage 2.6):**
+
+Two finding IDs in the Performance & Code Quality report had internal collisions where the same ID was used for different observations in different sections. These were resolved as follows:
+
+| ID | Collision | Resolution | Rationale |
+|----|-----------|------------|-----------|
+| P-02 | Section 3.3 used P-02 for "min-prices.php loading inconsistency"; Executive Summary and Consolidated Table use P-02 for "currency rate reading block duplicated in 8 locations" | P-02 = currency rate duplication. Section 3.3 observation reclassified as cross-reference to COMPAT-10. | The section 3.3 observation has identical evidence, impact, and remediation as COMPAT-10 (Stage 2.5). It is an actual duplicate, not a related finding. |
+| P-22 | Executive Summary used P-22 for "global admin footer modification"; Consolidated Table and Section 10.3 use P-22 for "log files in admin/ directory" | P-22 = log files in admin/ directory (code-quality perspective). Executive Summary corrected. | The admin footer observation is identical to COMPAT-07 (Stage 2.5) — actual duplicate. The log file observation is a related finding to SEC-006 (Stage 2.2) — different impact (code-quality vs. security) and different remediation. |
+
+**No findings were deduplicated from the consolidated count.** The total unique findings is the sum of all findings across all stages: 14 + 15 + 11 + 21 + 22 = **83**.
+
+**Treatment of identified overlaps:**
+
+| Overlap | Type | Treatment |
+|---------|------|-----------|
+| P-02 (section 3.3) vs. COMPAT-10 | Actual duplicate | Section 3.3 observation reclassified as cross-reference. Not counted as a separate finding. |
+| P-22 (Executive Summary) vs. COMPAT-07 | Actual duplicate | Executive Summary corrected to match Consolidated Table. Admin footer is COMPAT-07 only. |
+| P-22 (Consolidated Table) vs. SEC-006 | Related finding (not duplicate) | Both counted. P-22 = code-quality perspective (writability, version control). SEC-006 = security perspective (information disclosure). |
 
 ### 4.2 Cross-Stage Reference Map
 
@@ -98,7 +115,8 @@ The following table maps findings that span multiple audit stages. These are fin
 | `admin_notices` per-request query | SEC-013 | — | H-04 | INT-07 | — |
 | `cron_schedules` per-request read | — | — | H-08 | — | — |
 | `init` hook per-request registration | — | — | H-05 | — | — |
-| Navasan plugin detection | — | — | — | INT-01, INT-02, INT-03 | — |
+| Navasan plugin detection | — | — | — | INT-01, INT-03 | — |
+| Navasan Lite handling | — | — | — | INT-02 | — |
 | Log file location | SEC-006 | — | — | — | P-22 |
 | Input sanitization gaps | SEC-009 | — | — | — | P-17, P-18 |
 | `min-prices.php` loading | — | — | — | COMPAT-10 | — |
@@ -118,12 +136,10 @@ The following table maps findings that span multiple audit stages. These are fin
 | No `woocommerce_product_set_price` hook | — | — | — | COMPAT-09 | — |
 | Toman-only works without Navasan | — | — | — | INT-10 | — |
 | Currency price bypasses WC API | — | BL-07 | — | INT-06 | — |
-| Reciprocal metadata dependency | — | — | — | INT-02 | — |
-| Main Navasan encrypted | — | — | — | INT-02 | — |
+| Reciprocal metadata dependency | — | — | — | INT-11 | — |
 | Navasan Lite compatibility confirmed | — | — | — | INT-02 | — |
 | No `wp_http_validate_url()` | SEC-012 | — | — | — | — |
 | SSRF surface | SEC-008 | — | — | — | — |
-| Filesystem risk | SEC-006 | — | — | — | P-22 |
 | CSRF exposure | SEC-004, SEC-005 | — | — | — | — |
 | Output escaping gaps | SEC-007, SEC-011 | — | — | — | — |
 | No SQL injection | SEC-010 | — | — | — | — |

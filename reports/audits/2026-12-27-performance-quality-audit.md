@@ -35,7 +35,7 @@ This audit identifies **22 performance and code-quality findings** (P-01 through
 | P-19 | `admin-scripts.js` line 279: `$.post(ajaxurl, ...)` uses the **global `ajaxurl` variable** instead of `torob_scraper_vars.ajax_url`. The `ajaxurl` global is only available on admin pages where WordPress has localized it. If the script loads in a context where `ajaxurl` is undefined, the delete-cron-job button will fail silently. | Medium |
 | P-20 | `dashboard.js` line 279: `$.post(ajaxurl, ...)` uses the **global `ajaxurl` variable** instead of `torobScraper.ajax_url` for the delete-cron-job action. Same issue as P-19. | Medium |
 | P-21 | `dashboard-products-table.php` line 135: `get_terms(['taxonomy' => 'product_cat', 'hide_empty' => false])` loads **all product categories** into memory on every page load of the products tab, regardless of whether the category filter is used. | Low |
-| P-22 | `torob-scraper.php` lines 157–161: The `admin_footer_text` and `update_footer` filters are registered **unconditionally** when `is_admin()` is true, removing the WordPress version and "Proudly powered by WordPress" text from **all admin pages** site-wide. This is a side effect that extends beyond the plugin's scope. | Low |
+| P-22 | Log files (`torob-scraper-log.txt`, `torob-scraper-debug.txt`, `min-price-butt-log.txt`) are stored in the plugin's `admin/` and `includes/` directories, which are shipped with the source code. This is a code-quality concern: the directories may not be writable on all hosting environments, and the log files are not excluded from version control. (Security aspect documented as SEC-006 in Stage 2.2.) | Low |
 
 **Severity distribution:**
 
@@ -139,24 +139,24 @@ The `dashboard-products-table.php` version is wrapped in `if (!function_exists('
 
 **Impact:** The active version (`dashboard-page.php`) could return a zero-price variation as the default price for variable products. The dead code creates maintenance risk: a developer modifying the `dashboard-products-table.php` version would have no effect. The `function_exists` guard masks the duplication.
 
-**P-02: `min-prices.php` loading inconsistency** `[STATIC CODE EVIDENCE]` — **Medium**
+**Cross-reference: COMPAT-10** (`min-prices.php` loading inconsistency) `[STATIC CODE EVIDENCE]` — **Informational**
 
 `min-prices.php` is commented out in the bootstrap (line 24) but is loaded via `require_once` in two secondary paths:
 - `ajax-handler.php` line 763 (inside `function_exists` guard)
 - `functions-cron.php` line 5 (inside `function_exists` guard)
 
-The bootstrap comment is misleading — it suggests the file is not loaded, but it is loaded on every request that reaches `ajax-handler.php` or `functions-cron.php`.
+The bootstrap comment is misleading — it suggests the file is not loaded, but it is loaded on every request that reaches `ajax-handler.php` or `functions-cron.php`. This is documented as **COMPAT-10** in Stage 2.5 (Integrations/Compatibility).
 
 **Impact:** A developer reading the bootstrap would incorrectly conclude that `min-prices.php` is not loaded. The actual loading behavior depends on which secondary file is reached first.
 
-**P-03: `function_exists` guard pattern creates fragile dependencies** `[STATIC CODE EVIDENCE]` — **Low**
+**Observation: `function_exists` guard pattern creates fragile dependencies** `[STATIC CODE EVIDENCE]`
 
 `pricing-helpers.php` and `scraper.php` are loaded via `function_exists` guards in both `functions-cron.php` and `ajax-handler.php`. This pattern means:
 - If `functions-cron.php` is loaded first, it loads `pricing-helpers.php` and `scraper.php`.
 - When `ajax-handler.php` is later loaded, the `function_exists` guards prevent re-loading.
 - If the loading order changes, the guards still work, but the dependency is implicit and undocumented.
 
-**Impact:** The loading order is fragile. Adding a new file that calls `torob_scraper_get_fallback_min_price()` before `functions-cron.php` is loaded would cause a fatal error.
+**Impact:** The loading order is fragile. Adding a new file that calls `torob_scraper_get_fallback_min_price()` before `functions-cron.php` is loaded would cause a fatal error. This is an analysis observation, not a separate finding (no unique ID assigned).
 
 ---
 
