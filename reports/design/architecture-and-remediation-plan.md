@@ -411,7 +411,7 @@ All 8 current rate-reading locations are replaced with calls to this function.
   2. Convert: `$currency_price = round($suggested / $rate, 2)`.
   3. Update `_mnswmc_regular_price` meta.
   4. **Add production log entry** (resolves BL-07 — currently missing for currency products).
-  5. Do NOT call `set_regular_price()` or `save()` (Navasan handles Toman sync per P03).
+  5. Do NOT call `set_regular_price()` or `save()` (Navasan is expected to handle Toman sync per P03; this mechanism is UNVERIFIED — Navasan source is encrypted).
 - If Navasan is not active: skip currency products entirely, log a warning.
 
 ### 6.4 Rounding Standardization
@@ -553,20 +553,16 @@ Requires PHP: 7.0
 
 **Addresses:** COMPAT-02
 
-**Source-verified correction (2026-12-29):** The plugin uses a mix of HPOS-compatible and HPOS-incompatible APIs:
+**Source-verified assessment (2026-12-29 — SV-003 WITHDRAWN):** The plugin uses standard WooCommerce product APIs (`wc_get_product()`, `set_regular_price()`, `get_children()`, `is_type()`) and standard WordPress post-meta functions (`get_post_meta()` / `update_post_meta()`) for its own `_torob_scraper_*` keys. The plugin does not use HPOS-specific APIs, custom order tables, or any HPOS-specific data structures.
 
-- **HPOS-compatible:** `wc_get_product()`, `set_regular_price()`, `get_children()`, `is_type()` — these go through the WooCommerce data store layer and will work under HPOS.
-- **HPOS-incompatible:** `get_post_meta()` / `update_post_meta()` calls for `_torob_scraper_*` keys (cheapest price, min price, discount, link, price type). Under HPOS, product data is stored in custom CPT tables (`wc_orders`, `wp_wc_product_meta_*`), and direct `postmeta` access for product fields will **silently fail** or read stale data.
-
-**Implication:** Simply adding the `WooCommerce HPOS compatible: yes` header is **insufficient**. The plugin must migrate all `_torob_scraper_*` meta reads/writes to use `WC_Product` data store methods (e.g., `$product->get_meta()` / `$product->update_meta_data()`) before declaring HPOS compatibility.
+**Assessment:** The absence of an HPOS compatibility declaration in the plugin header is a documentation/compatibility-declaration gap, not evidence of incompatibility. The plugin's use of standard WooCommerce product APIs is consistent with HPOS-compatible operation. Whether the plugin functions correctly under HPOS requires runtime verification in a staging environment with HPOS enabled.
 
 **Revised action:**
-1. Add `WooCommerce HPOS compatible: yes` header **only after** meta access is migrated.
-2. Migrate all `get_post_meta($product_id, '_torob_scraper_*')` calls to `$product->get_meta('_torob_scraper_*')`.
-3. Migrate all `update_post_meta($product_id, '_torob_scraper_*', $value)` calls to `$product->update_meta_data('_torob_scraper_*', $value)` + `$product->save()`.
-4. Verify that `_mnswmc_*` meta keys are handled by Navasan's own HPOS layer (out of scope for this plugin).
+1. Declare HPOS compatibility using the documented WooCommerce API (not a manual header edit).
+2. Verify HPOS behavior in a staging environment with HPOS enabled before declaring compatibility.
+3. Verify that `_mnswmc_*` meta keys are handled by Navasan's own HPOS layer (out of scope for this plugin).
 
-**Task impact:** Task 3.18 (Add HPOS compatibility header) is **insufficient** as currently scoped. It must be expanded to include the meta access migration, or split into two tasks: (a) migrate meta access to WC data store, (b) add HPOS header.
+**Task impact:** Task 3.18 (Declare HPOS compatibility using the documented WooCommerce API) is correctly scoped. No meta access migration is required as part of this task.
 
 ### 8.6 jQuery Dependency
 
@@ -893,7 +889,7 @@ All existing option names remain unchanged:
 | 3.15 | Remove unused REST `product_id` param | H-07 | S |
 | 3.16 | Cache `cron_schedules` option read | H-08 | S |
 | 3.17 | Add version declarations to plugin header | COMPAT-01, COMPAT-03 | S |
-| 3.18 | Add HPOS compatibility header | COMPAT-02 | S |
+| 3.18 | Declare HPOS compatibility using the documented WooCommerce API | COMPAT-02 | S |
 | 3.19 | Remove global admin footer modification | COMPAT-07 | S |
 | 3.20 | Add `min-prices.php` loading comment | COMPAT-10 | S |
 
@@ -1019,7 +1015,7 @@ Task 4.5 extends the `wp_http_validate_url()` validation to all HTTP call sites,
 | Step | Task | Files |
 |------|------|-------|
 | F1 | Add version declarations to plugin header | `torob-scraper.php` |
-| F2 | Add HPOS compatibility header | `torob-scraper.php` |
+| F2 | Declare HPOS compatibility using the documented WooCommerce API | `torob-scraper.php` |
 | F3 | Remove global admin footer modification | `torob-scraper.php` |
 | F4 | Add `min-prices.php` loading comment | `torob-scraper.php` |
 | F5 | Standardize debug mode check | `scraper.php` |
@@ -1150,18 +1146,18 @@ The exact WordPress and WooCommerce versions on the production site are not conf
 - Add version declarations to the plugin header.
 - Test against the confirmed versions.
 
-### 15.4 HPOS Migration
+### 15.4 HPOS Compatibility Declaration
 
 **Status:** `[UNVERIFIED]`
 
 The production site may or may not have HPOS enabled.
 
-**Risk:** If HPOS is enabled, the plugin's use of `wc_get_product()` and `set_regular_price()` should work, but this needs verification.
+**Risk:** If HPOS is enabled, the plugin's use of standard WooCommerce product APIs should work, but this needs runtime verification.
 
 **Mitigation:**
 - Confirm whether HPOS is enabled on the production site.
-- Test the plugin with HPOS enabled.
-- Add the HPOS compatibility header.
+- Test the plugin with HPOS enabled in a staging environment.
+- Declare HPOS compatibility using the documented WooCommerce API (not a manual header edit).
 
 ### 15.5 PHP Version
 
@@ -1210,7 +1206,7 @@ The log file is trimmed at 5000 lines, but the trimming is not atomic and may fa
 | 3 | Version numbers for plugin header | Owner to confirm exact WP/WC/PHP versions. | Required for COMPAT-01, COMPAT-03. |
 | 4 | Batch size for cron | 10 (recommended) or other. | Affects cron execution time. |
 | 5 | `min-prices.php` future use | Owner to confirm intended use. | File is preserved per P02 but purpose is unclear. |
-| 6 | Price increase/decrease policy | A: Current behavior (guard `cheapest >= 0.8 × min` blocks all updates when Torob price is too low; no separate increase/decrease toggle). B: Add explicit "allow price increase" and "allow price decrease" toggles. C: Add a configurable guard percentage (currently hardcoded 0.8). | Affects pricing engine design (Section 6.1). Current behavior is the de facto policy with no owner-documented intent. |
+| 6 | Price update policy | A: Current behavior (guard `cheapest >= 0.8 × min` blocks all updates when Torob price is too low; no separate toggle). B: Add explicit price-update policy controls. C: Add a configurable guard percentage (currently hardcoded 0.8). | Affects pricing engine design (Section 6.1). Current behavior is the de facto policy with no owner-documented intent. |
 
 ---
 
@@ -1262,7 +1258,7 @@ The remediation is considered complete when all of the following are met:
 ### 16.5 Compatibility
 
 - [ ] Version declarations added to plugin header.
-- [ ] HPOS compatibility header added.
+- [ ] HPOS compatibility declared using the documented WooCommerce API.
 - [ ] Global admin footer modification removed (or documented).
 - [ ] `min-prices.php` loading is documented.
 - [ ] Navasan detection function is in place.
@@ -1425,7 +1421,7 @@ The following 6 owner decisions remain explicitly unresolved and are not address
 3. Version numbers for plugin header (Section 15.8, Item 3)
 4. Batch size for cron (Section 15.8, Item 4)
 5. `min-prices.php` future use (Section 15.8, Item 5)
-6. Price increase/decrease policy (Section 15.8, Item 6)
+6. Price update policy (Section 15.8, Item 6)
 
 ### 18.6 Validation Checklist
 
@@ -1462,7 +1458,7 @@ This section documents the source-code verification of 15 specific claims in thi
 | 2 | Currency sync contract | §6.3 | CONFIRMED — no sync in this plugin | No correction needed |
 | 3 | Rate retrieval (dual sources) | §6.2 | CONFIRMED — two active sources | No correction needed |
 | 4 | Pricing units (Toman) | §6.1 | CONFIRMED — all Toman, no Rial | No correction needed |
-| 5 | Price increase/decrease policy | §6.1 | NEW FINDING — guard is de facto policy | Added as Owner Decision #6 (§15.8) |
+| 5 | Price update policy | §6.1 | NEW FINDING — guard is de facto policy | Added as Owner Decision #6 (§15.8) |
 | 6 | Variable products | §6.1 | CONFIRMED — `get_children()` + per-variation meta | No correction needed |
 | 7 | Cron batch continuation | §10.1 | CONFIRMED — `posts_per_page => -1`, no batching | No correction needed |
 | 8 | Cron lifecycle (dead hook) | §9.2 | CONFIRMED — no callback for `torob_scraper_cron_event` | No correction needed |
@@ -1471,7 +1467,7 @@ This section documents the source-code verification of 15 specific claims in thi
 | 11 | Log file protection | §7.3 | CONFIRMED — no `.htaccess` in `admin/` | No correction needed |
 | 12 | XSS/URL validation (missing nonce) | §7.1 | CONFIRMED — `esc_url_raw()` used, no nonce | No correction needed |
 | 13 | AJAX capabilities | §7.2 | CONFIRMED — bulk action OK, 5 dead actions | No correction needed |
-| 14 | HPOS compatibility | §8.5 | **CORRECTED** — direct `postmeta` access is HPOS-incompatible | §8.5 rewritten |
+| 14 | HPOS compatibility | §8.5 | **CORRECTED** — SV-003 withdrawn; plugin uses standard WooCommerce APIs, no HPOS-specific code | §8.5 rewritten |
 | 15 | Min version declarations | §8.4 | CONFIRMED — no `Requires at least` headers | No correction needed |
 
 ### 19.2 Detailed Verification Notes
@@ -1523,14 +1519,14 @@ This section documents the source-code verification of 15 specific claims in thi
 
 **Verdict:** CONFIRMED.
 
-#### 19.2.5 Price Increase/Decrease Policy (§6.1) — NEW FINDING
+#### 19.2.5 Price Update Policy (§6.1) — NEW FINDING
 
 **Plan claim:** Guard condition `cheapest >= 0.8 * $min` prevents catastrophic price drops.
 
 **Source evidence:**
 - If `cheapest < 0.8 * $min`, no price is applied (suggested = null).
 - If `cheapest >= 0.8 * $min`, suggested price = `cheapest - discount` (floored at `min`).
-- No separate "allow increase" or "allow decrease" toggle exists.
+- No separate price-update policy toggle exists.
 - The 0.8 multiplier is hardcoded in multiple locations.
 
 **Verdict:** NEW FINDING. De facto business policy with no owner-documented intent. Added as Owner Decision #6.
@@ -1584,10 +1580,12 @@ This section documents the source-code verification of 15 specific claims in thi
 **Plan claim:** Not explicitly addressed in the plan.
 
 **Source evidence:**
-- `torob_scraper_apply_prices_for_ids()` callable from both bulk AJAX and cron.
+- Cron calls the shared `torob_scraper_apply_prices_for_ids()` function (`functions-cron.php:13`).
+- The AJAX price-application path (`ajax-handler.php:43-314`) contains equivalent inline price-application logic. The AJAX path does not directly call the same shared function.
+- Both paths write to the same `_torob_scraper_*` and `_mnswmc_*` meta keys.
 - No mutex, lock, or transient-based guard prevents concurrent execution.
 
-**Verdict:** NEW FINDING. Concurrency risk. Recommended: transient-based lock. See §19.3.
+**Verdict:** NEW FINDING. Concurrency risk. The risk is a last-write-wins race condition on overlapping product IDs, not data corruption. A transient-based lock is not a reliable solution because it is not atomic (check-then-set race). See §19.3.
 
 #### 19.2.11 Log File Protection (§7.3)
 
@@ -1619,16 +1617,17 @@ This section documents the source-code verification of 15 specific claims in thi
 
 **Verdict:** CONFIRMED. Task 2.11 correct.
 
-#### 19.2.14 HPOS Compatibility (§8.5) — CORRECTED
+#### 19.2.14 HPOS Compatibility (§8.5) — CORRECTED (SV-003 WITHDRAWN)
 
 **Plan claim (original):** All APIs used are HPOS-compatible.
 
 **Source evidence:**
-- HPOS-compatible: `wc_get_product()`, `set_regular_price()`, `get_children()`, `is_type()`.
-- **HPOS-incompatible:** `get_post_meta()` / `update_post_meta()` for `_torob_scraper_*` keys.
-- Under HPOS, product meta is in custom tables, not `wp_postmeta`.
+- The plugin uses standard WooCommerce product APIs: `wc_get_product()`, `set_regular_price()`, `get_children()`, `is_type()`.
+- The plugin uses standard WordPress post-meta functions: `get_post_meta()` / `update_post_meta()` for `_torob_scraper_*` keys.
+- The plugin does not use HPOS-specific APIs, custom order tables, or any HPOS-specific data structures.
+- No HPOS compatibility declaration exists in the plugin header.
 
-**Verdict:** **CORRECTED.** §8.5 rewritten with migration requirement.
+**Verdict:** **CORRECTED (SV-003 WITHDRAWN).** The original correction (SV-003) claimed that direct `postmeta` access is HPOS-incompatible. This claim is withdrawn: the plugin uses standard WooCommerce product APIs and does not use HPOS-specific APIs. The absence of a compatibility declaration is a documentation gap, not evidence of incompatibility. §8.5 rewritten.
 
 #### 19.2.15 Min Version Declarations (§8.4)
 
@@ -1643,16 +1642,16 @@ This section documents the source-code verification of 15 specific claims in thi
 
 | ID | Finding | Severity | Recommendation |
 |----|---------|----------|---------------|
-| SV-001 | No mutex/lock prevents concurrent execution of `torob_scraper_apply_prices_for_ids()` from AJAX and cron | Medium | Add transient-based lock. Fold into Tier 2. |
-| SV-002 | Price increase/decrease policy is de facto (hardcoded 0.8 guard) with no owner-documented intent | Low (business) | Owner Decision #6 (§15.8). Resolve before pricing engine. |
-| SV-003 | HPOS claim in §8.5 was inaccurate — direct `postmeta` access will break under HPOS | High | §8.5 corrected. Task 3.18 scope expanded. |
+| SV-001 | No mutex/lock prevents concurrent execution of price-application logic from AJAX (inline) and cron (shared function). Both paths write to the same meta keys. | Medium | The risk is a last-write-wins race condition, not data corruption. A transient-based lock is not a reliable solution (not atomic). Evaluate a proper locking mechanism or accept the risk. Fold into Tier 2. |
+| SV-002 | Price update policy is de facto (hardcoded 0.8 guard) with no owner-documented intent | Low (business) | Owner Decision #6 (§15.8). Resolve before pricing engine. |
+| SV-003 | **WITHDRAWN** — Original claim that direct `postmeta` access is HPOS-incompatible is not supported. The plugin uses standard WooCommerce product APIs and does not use HPOS-specific APIs. The absence of a compatibility declaration is a documentation gap, not evidence of incompatibility. | N/A | §8.5 corrected. Task 3.18 re-scoped to use the documented WooCommerce API. |
 
 ### 19.4 Verification Limitations
 
 - Static source-code analysis only. No runtime testing performed.
 - `min-prices.php` behavior verified by reading include chain, not by execution.
-- HPOS incompatibility inferred from WooCommerce's documented HPOS architecture. Runtime verification required in Phase 5.
-- Concurrency risk (SV-001) is theoretical — requires simultaneous AJAX and cron execution.
+- HPOS compatibility requires runtime verification in a staging environment with HPOS enabled. The plugin uses standard WooCommerce product APIs; no HPOS-specific code was found.
+- Concurrency risk (SV-001) is theoretical — requires simultaneous AJAX and cron execution on overlapping product IDs. The risk is a last-write-wins race condition, not data corruption.
 
 ---
 

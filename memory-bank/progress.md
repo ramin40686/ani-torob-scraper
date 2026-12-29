@@ -6,7 +6,8 @@
 
 | Date | Task | Branch | Status |
 |------|------|--------|--------|
-| 2026-12-29 | Architecture and Remediation Plan source-code verification (19 sections, ~1655 lines) | `chore/technical-audit-roadmap` | COMPLETE (15 claims verified, §8.5 HPOS corrected, 2 new findings, Owner Decision #6 added, Section 19 appended) |
+| 2026-12-29 | Phase 3.1.1 documentation corrections (8 corrections to architecture plan, evidence package, Memory Bank) | `chore/technical-audit-roadmap` | COMPLETE (SV-003 withdrawn, Task 3.18 re-scoped, SV-001 clarified, Owner Decision #6 renamed, currency labels corrected, 55-task backlog preserved) |
+| 2026-12-29 | Architecture and Remediation Plan source-code verification (19 sections, ~1655 lines) | `chore/technical-audit-roadmap` | COMPLETE (15 claims verified, §8.5 HPOS corrected — SV-003 later withdrawn in Phase 3.1.1, 2 new findings, Owner Decision #6 added, Section 19 appended) |
 | 2026-12-29 | Task 4.2 reclassified as Optional Improvement (no supporting audit finding) | `chore/technical-audit-roadmap` | COMPLETE (P-16 reference removed, task excluded from audit-driven count: 54/55) |
 | 2026-12-29 | Architecture and Remediation Plan validation and correction (18 sections, ~1436 lines) | `chore/technical-audit-roadmap` | COMPLETE (5 task reference errors fixed, security policy revised, SSRF boundary clarified, finding counts verified) |
 | 2026-12-29 | Architecture and Remediation Plan (17 sections, 1318 lines) | `chore/technical-audit-roadmap` | DRAFTED (superseded by validation above) |
