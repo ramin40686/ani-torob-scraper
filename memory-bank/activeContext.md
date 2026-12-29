@@ -13,7 +13,7 @@ Phase 3 (Architecture & Remediation Plan) — IN PROGRESS (plan document drafted
 
 ## Current Task
 
-Architecture and remediation plan document validated and corrected at `reports/design/architecture-and-remediation-plan.md` (18 sections, ~1436 lines). Validation completed 2026-12-29: 5 task reference errors corrected, security policy inconsistency resolved, SSRF evidence boundary clarified, finding counts verified. Awaiting owner review and approval before implementation begins.
+Architecture and remediation plan document source-code verified at `reports/design/architecture-and-remediation-plan.md` (19 sections, ~1655 lines). Source-code verification completed 2026-12-29: 15 plan claims verified against all 12 PHP source files. 1 correction made (§8.5 HPOS), 2 new findings (SV-001 concurrency, SV-002 price policy), 1 new owner decision added (#6). Awaiting owner review and approval before implementation begins.
 
 ## Completed Work
 
@@ -57,7 +57,7 @@ Architecture and remediation plan document validated and corrected at `reports/d
 ## Immediate Next Steps (require explicit owner authorization)
 
 1. Owner review of architecture and remediation plan (`reports/design/architecture-and-remediation-plan.md`).
-2. Owner decisions on 5 open items (Section 15.8): legacy cron removal, admin footer, version numbers, batch size, min-prices.php purpose.
+2. Owner decisions on 6 open items (Section 15.8): legacy cron removal, admin footer, version numbers, batch size, min-prices.php purpose, price increase/decrease policy.
 3. Begin Phase 4 implementation (Tier 1 security fixes first) after plan approval.
 4. Merge `chore/phase-0-final-cleanup` into `main` (requires explicit owner authorization).
 
@@ -74,6 +74,7 @@ Architecture and remediation plan document validated and corrected at `reports/d
 
 ## Recent Changes
 
+- 2026-12-29: Architecture and remediation plan source-code verified — 15 plan claims verified against all 12 PHP source files. §8.5 HPOS claim corrected (direct `postmeta` access is HPOS-incompatible; migration required). 2 new findings: SV-001 (no mutex for concurrent AJAX/cron execution), SV-002 (price increase/decrease policy is de facto). Owner Decision #6 added (price policy). Section 19 (Source Code Verification Record) appended. Document now has 19 sections, ~1655 lines.
 - 2026-12-29: Task 4.2 reclassified as "Optional Improvement — No supporting audit finding." Removed unsupported P-16 reference. Task is not a remediation of any Stage 2 finding and is excluded from the audit-driven remediation count (54 of 55 tasks are audit-driven). Validation record (Section 18) updated with task classification summary.
 - 2026-12-29: Architecture and remediation plan validated and corrected — 5 task reference errors fixed (Tasks 2.10, 4.1, 4.2, 4.3, 4.4), Section 3.1 security policy revised for consistency with Section 5.4, SSRF evidence boundary clarified for Tasks 3.9/3.14/4.5, finding counts verified against all 6 audit reports, validation record added as Section 18. Document now has 18 sections.
 - 2026-12-29: Architecture and remediation plan drafted — 17 sections, 1318 lines. Covers target architecture, unified pricing engine spec, security remediation (14 findings), integration/compatibility, data/hooks/AJAX/REST/cron fixes, performance, backward compatibility, prioritized backlog (4 tiers, 55 tasks), implementation sequence (6 phases), verification strategy, unresolved risks (7 items), exit criteria, and out-of-scope items. Document: `reports/design/architecture-and-remediation-plan.md`.

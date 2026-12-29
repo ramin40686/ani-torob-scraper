@@ -1,8 +1,8 @@
 # Architecture and Remediation Plan
 
-**Date:** 2026-12-27
+**Date:** 2026-12-27 (drafted) / 2026-12-29 (source-code verified)
 **Branch:** `chore/technical-audit-roadmap`
-**Status:** DRAFT
+**Status:** DRAFT — source-code verified (Section 19), awaiting owner review
 **Scope:** Architecture and remediation plan derived from 83 Phase 2 audit findings.
 **Method:** Static code analysis. No live-site testing. No log file contents inspected.
 
@@ -553,12 +553,20 @@ Requires PHP: 7.0
 
 **Addresses:** COMPAT-02
 
-Add to plugin header:
-```
-WooCommerce HPOS compatible: yes
-```
+**Source-verified correction (2026-12-29):** The plugin uses a mix of HPOS-compatible and HPOS-incompatible APIs:
 
-The plugin uses `wc_get_product()`, `set_regular_price()`, `get_children()`, and `is_type()` — all HPOS-compatible APIs. No raw `$wpdb` queries touch product price data.
+- **HPOS-compatible:** `wc_get_product()`, `set_regular_price()`, `get_children()`, `is_type()` — these go through the WooCommerce data store layer and will work under HPOS.
+- **HPOS-incompatible:** `get_post_meta()` / `update_post_meta()` calls for `_torob_scraper_*` keys (cheapest price, min price, discount, link, price type). Under HPOS, product data is stored in custom CPT tables (`wc_orders`, `wp_wc_product_meta_*`), and direct `postmeta` access for product fields will **silently fail** or read stale data.
+
+**Implication:** Simply adding the `WooCommerce HPOS compatible: yes` header is **insufficient**. The plugin must migrate all `_torob_scraper_*` meta reads/writes to use `WC_Product` data store methods (e.g., `$product->get_meta()` / `$product->update_meta_data()`) before declaring HPOS compatibility.
+
+**Revised action:**
+1. Add `WooCommerce HPOS compatible: yes` header **only after** meta access is migrated.
+2. Migrate all `get_post_meta($product_id, '_torob_scraper_*')` calls to `$product->get_meta('_torob_scraper_*')`.
+3. Migrate all `update_post_meta($product_id, '_torob_scraper_*', $value)` calls to `$product->update_meta_data('_torob_scraper_*', $value)` + `$product->save()`.
+4. Verify that `_mnswmc_*` meta keys are handled by Navasan's own HPOS layer (out of scope for this plugin).
+
+**Task impact:** Task 3.18 (Add HPOS compatibility header) is **insufficient** as currently scoped. It must be expanded to include the meta access migration, or split into two tasks: (a) migrate meta access to WC data store, (b) add HPOS header.
 
 ### 8.6 jQuery Dependency
 
@@ -1202,6 +1210,7 @@ The log file is trimmed at 5000 lines, but the trimming is not atomic and may fa
 | 3 | Version numbers for plugin header | Owner to confirm exact WP/WC/PHP versions. | Required for COMPAT-01, COMPAT-03. |
 | 4 | Batch size for cron | 10 (recommended) or other. | Affects cron execution time. |
 | 5 | `min-prices.php` future use | Owner to confirm intended use. | File is preserved per P02 but purpose is unclear. |
+| 6 | Price increase/decrease policy | A: Current behavior (guard `cheapest >= 0.8 × min` blocks all updates when Torob price is too low; no separate increase/decrease toggle). B: Add explicit "allow price increase" and "allow price decrease" toggles. C: Add a configurable guard percentage (currently hardcoded 0.8). | Affects pricing engine design (Section 6.1). Current behavior is the de facto policy with no owner-documented intent. |
 
 ---
 
@@ -1409,13 +1418,14 @@ All counts match the authoritative audit reports.
 
 ### 18.5 Owner Decisions Preserved
 
-The following 5 owner decisions remain explicitly unresolved and are not addressed by this validation:
+The following 6 owner decisions remain explicitly unresolved and are not addressed by this validation:
 
 1. Legacy cron: remove or hook? (Section 15.8, Item 1)
 2. Global admin footer: keep or remove? (Section 15.8, Item 2)
 3. Version numbers for plugin header (Section 15.8, Item 3)
 4. Batch size for cron (Section 15.8, Item 4)
 5. `min-prices.php` future use (Section 15.8, Item 5)
+6. Price increase/decrease policy (Section 15.8, Item 6)
 
 ### 18.6 Validation Checklist
 
@@ -1433,6 +1443,216 @@ The following 5 owner decisions remain explicitly unresolved and are not address
 | 10 | Finding counts verified against all 6 audit reports | ✓ |
 | 11 | 5 owner decisions remain explicitly unresolved | ✓ |
 | 12 | No code changes made (documentation only) | ✓ |
+
+---
+
+## 19. Source Code Verification Record
+
+**Date:** 2026-12-29
+**Method:** Static source-code inspection of all 12 plugin PHP files against 15 plan claims.
+**Scope:** Verification only. No code changes, no production access, no log file inspection.
+
+This section documents the source-code verification of 15 specific claims in this plan. Each entry records the claim, the source-code evidence, and the verdict.
+
+### 19.1 Verification Summary
+
+| # | Claim Area | Plan Section | Verdict | Action Taken |
+|---|-----------|-------------|---------|-------------|
+| 1 | Navasan detection | §8.1 | CONFIRMED — no detection exists | No correction needed |
+| 2 | Currency sync contract | §6.3 | CONFIRMED — no sync in this plugin | No correction needed |
+| 3 | Rate retrieval (dual sources) | §6.2 | CONFIRMED — two active sources | No correction needed |
+| 4 | Pricing units (Toman) | §6.1 | CONFIRMED — all Toman, no Rial | No correction needed |
+| 5 | Price increase/decrease policy | §6.1 | NEW FINDING — guard is de facto policy | Added as Owner Decision #6 (§15.8) |
+| 6 | Variable products | §6.1 | CONFIRMED — `get_children()` + per-variation meta | No correction needed |
+| 7 | Cron batch continuation | §10.1 | CONFIRMED — `posts_per_page => -1`, no batching | No correction needed |
+| 8 | Cron lifecycle (dead hook) | §9.2 | CONFIRMED — no callback for `torob_scraper_cron_event` | No correction needed |
+| 9 | Performance (N+1, memory, sleep) | §10 | CONFIRMED — all three issues present | No correction needed |
+| 10 | Task overlap (no mutex) | — | NEW FINDING — concurrent execution risk | Documented in §19.3 |
+| 11 | Log file protection | §7.3 | CONFIRMED — no `.htaccess` in `admin/` | No correction needed |
+| 12 | XSS/URL validation (missing nonce) | §7.1 | CONFIRMED — `esc_url_raw()` used, no nonce | No correction needed |
+| 13 | AJAX capabilities | §7.2 | CONFIRMED — bulk action OK, 5 dead actions | No correction needed |
+| 14 | HPOS compatibility | §8.5 | **CORRECTED** — direct `postmeta` access is HPOS-incompatible | §8.5 rewritten |
+| 15 | Min version declarations | §8.4 | CONFIRMED — no `Requires at least` headers | No correction needed |
+
+### 19.2 Detailed Verification Notes
+
+#### 19.2.1 Navasan Detection (§8.1)
+
+**Plan claim:** No plugin detection for Navasan/Navasan Lite exists.
+
+**Source evidence:**
+- No `is_plugin_active()` call anywhere in the plugin.
+- `min-prices.php` reads `mnswmc_currency_rates` option directly.
+- The bootstrap `require_once` for `min-prices.php` in `torob-scraper.php` line 24 is **commented out**.
+- However, `min-prices.php` IS loaded via `require_once` in `ajax-handler.php` line 763.
+- Active code in `ajax-handler.php` admin notice reads `_mnswmc_currency_value` post meta directly.
+
+**Verdict:** CONFIRMED. The plan's proposed `torob_scraper_is_navasan_active()` helper is still needed.
+
+#### 19.2.2 Currency Sync Contract (§6.3)
+
+**Plan claim:** Torob Scraper updates foreign-currency price; Navasan handles Toman sync (P03).
+
+**Source evidence:**
+- No `set_regular_price()` call on Toman price in this plugin.
+- No `save()` call that would trigger Navasan's Toman sync.
+- Rate is read from `mnswmc_currency_rates` option (serialized array, `end()` of valid values).
+- No sync/refresh mechanism in this plugin — relies entirely on Navasan.
+
+**Verdict:** CONFIRMED.
+
+#### 19.2.3 Rate Retrieval — Dual Sources (§6.2)
+
+**Plan claim:** Currency rate is read from 3 different sources.
+
+**Source evidence:**
+- `min-prices.php`: `torob_get_current_rate()` reads `mnswmc_currency_rates` option.
+- `ajax-handler.php` admin notice: reads `_mnswmc_currency_value` post meta.
+- `dashboard-page.php` inline JS: reads rate from localized data (sourced from post meta).
+- `min-prices.php` rate function is not called from active code paths (dead code in practice).
+
+**Verdict:** CONFIRMED. Two active sources + one dead source. Plan's unified rate helper (Task 2.2) correctly addresses this.
+
+#### 19.2.4 Pricing Units (§6.1)
+
+**Plan claim:** All prices in Toman (integer) internally.
+
+**Source evidence:**
+- Meta field names: `_torob_scraper_min_price`, `_torob_scraper_discount`, `_torob_scraper_cheapest_price` — all Toman.
+- Default discount: 10000 (Toman). No Rial conversion in active code.
+
+**Verdict:** CONFIRMED.
+
+#### 19.2.5 Price Increase/Decrease Policy (§6.1) — NEW FINDING
+
+**Plan claim:** Guard condition `cheapest >= 0.8 * $min` prevents catastrophic price drops.
+
+**Source evidence:**
+- If `cheapest < 0.8 * $min`, no price is applied (suggested = null).
+- If `cheapest >= 0.8 * $min`, suggested price = `cheapest - discount` (floored at `min`).
+- No separate "allow increase" or "allow decrease" toggle exists.
+- The 0.8 multiplier is hardcoded in multiple locations.
+
+**Verdict:** NEW FINDING. De facto business policy with no owner-documented intent. Added as Owner Decision #6.
+
+#### 19.2.6 Variable Products (§6.1)
+
+**Plan claim:** Variable products use `get_children()` + per-variation meta.
+
+**Source evidence:**
+- `functions-cron.php`: checks `is_type('simple')` explicitly; variable path uses `get_children()`.
+- `variation-row-renderer.php`: renders per-variation rows.
+- No HPOS compatibility code.
+
+**Verdict:** CONFIRMED.
+
+#### 19.2.7 Cron Batch Continuation (§10.1)
+
+**Plan claim:** No batching or continuation mechanism exists.
+
+**Source evidence:**
+- `updater.php`: `posts_per_page => -1`, single loop, no batch token.
+- `functions-cron.php`: `sleep(10)` between iterations.
+
+**Verdict:** CONFIRMED.
+
+#### 19.2.8 Cron Lifecycle — Dead Hook (§9.2)
+
+**Plan claim:** `torob_scraper_cron_event` is scheduled but has no callback.
+
+**Source evidence:**
+- `wp_schedule_event()` on `init` if option enabled.
+- `wp_clear_scheduled_hook()` on deactivation.
+- No `add_action('torob_scraper_cron_event', ...)` anywhere.
+- List-based jobs have proper registration.
+
+**Verdict:** CONFIRMED. Legacy cron fires into void.
+
+#### 19.2.9 Performance Issues (§10)
+
+**Plan claim:** N+1 queries, full product loading, `sleep(10)` blocking.
+
+**Source evidence:**
+- `dashboard-products-table.php`: per-product `get_post_meta()` in loop (N+1).
+- `updater.php`: `posts_per_page => -1` loads all products into memory.
+- `functions-cron.php`: `sleep(10)` blocks cron process.
+
+**Verdict:** CONFIRMED. All three issues present.
+
+#### 19.2.10 Task Overlap — No Mutex (NEW FINDING)
+
+**Plan claim:** Not explicitly addressed in the plan.
+
+**Source evidence:**
+- `torob_scraper_apply_prices_for_ids()` callable from both bulk AJAX and cron.
+- No mutex, lock, or transient-based guard prevents concurrent execution.
+
+**Verdict:** NEW FINDING. Concurrency risk. Recommended: transient-based lock. See §19.3.
+
+#### 19.2.11 Log File Protection (§7.3)
+
+**Plan claim:** Log files in `admin/` are potentially web-accessible.
+
+**Source evidence:**
+- Log files: `admin/torob-scraper-log.txt`, `admin/torob-scraper-debug.txt`.
+- No `.htaccess` in `admin/` directory.
+
+**Verdict:** CONFIRMED. Task 1.6 needed.
+
+#### 19.2.12 XSS/URL Validation — Missing Nonce (§7.1)
+
+**Plan claim:** `dashboard-page.php` POST handler lacks nonce.
+
+**Source evidence:**
+- POST handler uses `esc_url_raw()` (correct sanitization) but no `check_admin_referer()`.
+- Other forms use nonces correctly.
+
+**Verdict:** CONFIRMED. Task 1.2 needed.
+
+#### 19.2.13 AJAX Capabilities (§7.2)
+
+**Plan claim:** Bulk action has proper checks; other AJAX actions are dead code.
+
+**Source evidence:**
+- Bulk action: `check_ajax_referer` + `current_user_can('edit_products')` — correct.
+- 5 other AJAX actions in JS have no server handler.
+
+**Verdict:** CONFIRMED. Task 2.11 correct.
+
+#### 19.2.14 HPOS Compatibility (§8.5) — CORRECTED
+
+**Plan claim (original):** All APIs used are HPOS-compatible.
+
+**Source evidence:**
+- HPOS-compatible: `wc_get_product()`, `set_regular_price()`, `get_children()`, `is_type()`.
+- **HPOS-incompatible:** `get_post_meta()` / `update_post_meta()` for `_torob_scraper_*` keys.
+- Under HPOS, product meta is in custom tables, not `wp_postmeta`.
+
+**Verdict:** **CORRECTED.** §8.5 rewritten with migration requirement.
+
+#### 19.2.15 Min Version Declarations (§8.4)
+
+**Plan claim:** No `Requires at least` or `WC requires at least` headers.
+
+**Source evidence:**
+- `torob-scraper.php`: has `Version: 1.0.0` but no `Requires at least` or `WC requires at least`.
+
+**Verdict:** CONFIRMED. Task 3.17 needed.
+
+### 19.3 New Findings from Source Verification
+
+| ID | Finding | Severity | Recommendation |
+|----|---------|----------|---------------|
+| SV-001 | No mutex/lock prevents concurrent execution of `torob_scraper_apply_prices_for_ids()` from AJAX and cron | Medium | Add transient-based lock. Fold into Tier 2. |
+| SV-002 | Price increase/decrease policy is de facto (hardcoded 0.8 guard) with no owner-documented intent | Low (business) | Owner Decision #6 (§15.8). Resolve before pricing engine. |
+| SV-003 | HPOS claim in §8.5 was inaccurate — direct `postmeta` access will break under HPOS | High | §8.5 corrected. Task 3.18 scope expanded. |
+
+### 19.4 Verification Limitations
+
+- Static source-code analysis only. No runtime testing performed.
+- `min-prices.php` behavior verified by reading include chain, not by execution.
+- HPOS incompatibility inferred from WooCommerce's documented HPOS architecture. Runtime verification required in Phase 5.
+- Concurrency risk (SV-001) is theoretical — requires simultaneous AJAX and cron execution.
 
 ---
 

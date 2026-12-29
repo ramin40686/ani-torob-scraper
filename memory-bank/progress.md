@@ -6,6 +6,7 @@
 
 | Date | Task | Branch | Status |
 |------|------|--------|--------|
+| 2026-12-29 | Architecture and Remediation Plan source-code verification (19 sections, ~1655 lines) | `chore/technical-audit-roadmap` | COMPLETE (15 claims verified, §8.5 HPOS corrected, 2 new findings, Owner Decision #6 added, Section 19 appended) |
 | 2026-12-29 | Task 4.2 reclassified as Optional Improvement (no supporting audit finding) | `chore/technical-audit-roadmap` | COMPLETE (P-16 reference removed, task excluded from audit-driven count: 54/55) |
 | 2026-12-29 | Architecture and Remediation Plan validation and correction (18 sections, ~1436 lines) | `chore/technical-audit-roadmap` | COMPLETE (5 task reference errors fixed, security policy revised, SSRF boundary clarified, finding counts verified) |
 | 2026-12-29 | Architecture and Remediation Plan (17 sections, 1318 lines) | `chore/technical-audit-roadmap` | DRAFTED (superseded by validation above) |
@@ -29,7 +30,7 @@
 | Task | Priority | Blocker |
 |------|----------|---------|
 | Owner review of architecture and remediation plan | High | Owner availability |
-| Owner decisions on 5 open items (Section 15.8) | High | Owner availability |
+| Owner decisions on 6 open items (Section 15.8) | High | Owner availability |
 | Phase 4 implementation (Tier 1 security fixes) | High | Plan approval |
 | Testing on products 13143 and 17028 | Medium | Separate task authorization (outside Phase 2 scope) |
 | Subsequent refactoring and optimization | Low | Audit findings |
@@ -47,7 +48,7 @@
 | Documentation review and owner decisions (P01–P03) | ✅ Complete (commit `425b509`, 2026-12-26) |
 | Project roadmap integrated at repository root | ✅ Complete (2026-12-27, committed and pushed) |
 | Phase 2: Technical source-code audit | ✅ Complete (all 6 stages + final report, 83 findings) |
-| Phase 3: Architecture & Remediation Plan | ⏳ IN PROGRESS (plan validated and corrected, awaiting owner review) |
+| Phase 3: Architecture & Remediation Plan | ⏳ IN PROGRESS (plan source-code verified, awaiting owner review) |
 | Phase 4: Implementation | ⏳ Not started (requires plan approval) |
 
 ## Important Historical Outcomes

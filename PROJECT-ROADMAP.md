@@ -521,7 +521,7 @@ Phase 2 completion does not authorize implementation.
 
 # 5. Phase 3 — Architecture and Remediation Design
 
-**Status:** IN PROGRESS — plan drafted at `reports/design/architecture-and-remediation-plan.md` (17 sections, 1318 lines). Awaiting owner review and approval.
+**Status:** IN PROGRESS — plan drafted and source-code verified at `reports/design/architecture-and-remediation-plan.md` (19 sections, ~1655 lines). Awaiting owner review and approval.
 
 Objective:
 
@@ -677,13 +677,15 @@ As of 2026-12-28:
 | Phase 2 Final Report | COMPLETE (2026-12-27, 83 findings) |
 | Source-code audit | COMPLETE (all 6 stages + final report) |
 | Production modifications | NOT authorized by this roadmap |
-| Phase 3 architecture | IN PROGRESS (plan drafted, awaiting owner review) |
+| Phase 3 architecture | IN PROGRESS (plan source-code verified, awaiting owner review) |
 | Implementation | NOT STARTED (requires plan approval) |
 
 ## Immediate Next Step
 
-Phase 2 is complete. The architecture and remediation plan is drafted at `reports/design/architecture-and-remediation-plan.md`.
+Phase 2 is complete. The architecture and remediation plan is drafted and source-code verified at `reports/design/architecture-and-remediation-plan.md` (19 sections, including Section 19: Source Code Verification Record).
 
 Await owner review of the plan. Upon approval, begin **Phase 4 — Implementation and Refactoring** starting with Tier 1 security fixes.
+
+Owner must also resolve 6 open decisions (Section 15.8 of the plan) before implementation begins.
 
 Stop after owner review and wait for explicit authorization before beginning implementation.
