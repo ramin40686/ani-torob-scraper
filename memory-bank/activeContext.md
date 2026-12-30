@@ -13,7 +13,7 @@ Phase 3 (Architecture & Remediation Plan) — IN PROGRESS (plan document drafted
 
 ## Current Task
 
-Phase 3.1 documentation review — all corrections (Phases 3.1.1, 3.1.2, and 3.1.3) have been committed and pushed (commit `d96d83b`). Phase 3.1.4 currency evidence boundary corrections applied to Memory Bank (2026-12-30). Awaiting final independent acceptance before implementation begins.
+Phase 3.1 documentation review — all corrections (Phases 3.1.1 through 3.1.4) have been committed and pushed (commits `d96d83b` and `671a2e5`). Phase 3.1.5 is the final, narrowly scoped documentation correction. Phase 3.1 is awaiting independent final acceptance. Phase 4 has not started and remains unauthorized.
 
 ## Completed Work
 

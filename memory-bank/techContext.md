@@ -71,7 +71,7 @@
 **When either currency plugin is installed (Navasan or Navasan Lite):**
 - Currency-priced products must be supported.
 - Torob Scraper calculates the competitive price and updates the product's foreign-currency price.
-- The active currency plugin is responsible for converting and applying the corresponding Toman price.
+- Subsequent Toman synchronization is expected to be handled by the active currency plugin, but this behavior has not been independently verified.
 - Torob Scraper must not independently assume responsibility for applying the converted Toman price.
 
 **Notes:**
