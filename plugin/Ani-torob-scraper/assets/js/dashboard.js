@@ -278,6 +278,7 @@ $(document).on('click', '.delete-cron-btn', function () {
 
     $.post(ajaxurl, {
         action: 'torob_scraper_delete_cron_job',
+        _ajax_nonce: torobScraper.cron_nonce,
         cron_id: cronId,
     }, function (response) {
         if (response.success) {

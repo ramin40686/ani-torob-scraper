@@ -562,6 +562,10 @@ add_action('wp_ajax_torob_scraper_add_cron_job', function () {
 
     check_ajax_referer('torob_cron_nonce');
 
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error('دسترسی غیرمجاز');
+    }
+
     $name     = sanitize_text_field($_POST['cron_name'] ?? '');
     $action   = sanitize_text_field($_POST['cron_action'] ?? '');
     $list_id  = intval($_POST['cron_list_id'] ?? 0);
@@ -606,6 +610,10 @@ add_action('wp_ajax_torob_scraper_add_cron_job', function () {
 // ✅ فعال یا غیرفعال کردن کرون‌جاب (به‌همراه زمان‌بندی واقعی)
 add_action('wp_ajax_torob_scraper_toggle_cron_status', function () {
     check_ajax_referer('torob_cron_nonce');
+
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error('دسترسی غیرمجاز');
+    }
 
     $job_id = sanitize_text_field($_POST['job_id'] ?? '');
     if (!$job_id) wp_send_json_error('شناسه نامعتبر است.');
@@ -687,6 +695,10 @@ add_filter('cron_schedules', function ($schedules) {
 add_action('wp_ajax_torob_scraper_get_cron_jobs', function () {
     check_ajax_referer('torob_cron_nonce');
 
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error('دسترسی غیرمجاز');
+    }
+
     $jobs = get_option('torob_scraper_cron_jobs', []);
     $data = [];
 
@@ -734,6 +746,8 @@ add_action('wp_ajax_torob_scraper_get_cron_jobs', function () {
 });
 // delete cron jobs
 add_action('wp_ajax_torob_scraper_delete_cron_job', function () {
+    check_ajax_referer('torob_cron_nonce');
+
     if (!current_user_can('manage_options')) {
         wp_send_json_error(['message' => 'دسترسی غیرمجاز']);
     }
@@ -780,6 +794,10 @@ require_once plugin_dir_path(__FILE__) . '../includes/min-prices.php';
 add_action('wp_ajax_torob_apply_min_price_toman_bulk', function() {
     check_ajax_referer('apply_prices', 'security'); // ✅ هماهنگ با torobScraper.nonce
 
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error('دسترسی غیرمجاز');
+    }
+
     $percentage = isset($_POST['percentage']) ? floatval($_POST['percentage']) : 0;
     if ($percentage <= 0) {
         wp_send_json_error(['message' => '⛔ درصد نامعتبر است.']);
@@ -795,6 +813,10 @@ add_action('wp_ajax_torob_apply_min_price_toman_bulk', function() {
 add_action('wp_ajax_torob_apply_min_price_currency_bulk', function() {
     check_ajax_referer('apply_prices', 'security'); // ✅ هماهنگ با torobScraper.nonce
 
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error('دسترسی غیرمجاز');
+    }
+
     $percentage = isset($_POST['percentage']) ? floatval($_POST['percentage']) : 0;
     if ($percentage <= 0) {
         wp_send_json_error(['message' => '⛔ درصد نامعتبر است.']);
@@ -809,6 +831,10 @@ add_action('wp_ajax_torob_apply_min_price_currency_bulk', function() {
  */
 add_action('wp_ajax_torob_update_min_price_toman_currency', function() {
     check_ajax_referer('apply_prices', 'security'); // ✅ هماهنگ با torobScraper.nonce
+
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error('دسترسی غیرمجاز');
+    }
 
     $force = isset($_POST['force']) && $_POST['force'] === 'yes';
 
