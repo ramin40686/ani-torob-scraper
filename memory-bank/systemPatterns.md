@@ -49,7 +49,7 @@ User/Cron → torob_scraper_apply_prices_for_ids($ids)
     → If currency-based (_mnswmc_active === 'yes'):
       → price_in_currency = round(suggested / rate, 2)
       → update_post_meta(_mnswmc_regular_price)
-      → (Active currency plugin handles corresponding Toman price)
+      → (Subsequent Toman synchronization is expected to be handled by the active currency plugin, but this behavior has not been independently verified)
     → Else:
       → $product->set_regular_price($suggested)
       → $product->save()
@@ -62,17 +62,17 @@ User/Cron → torob_scraper_apply_prices_for_ids($ids)
 |---------------|-------|-------|
 | Toman price calculation | Torob Scraper | Calculates suggested price in Toman (integer) |
 | Foreign-currency price update | Torob Scraper | Updates `_mnswmc_regular_price` for currency-based products |
-| Toman price conversion (currency products) | Active currency plugin (Navasan or Navasan Lite) | Converts and applies the corresponding Toman price |
+| Toman price conversion (currency products) | Active currency plugin (Navasan or Navasan Lite) — **expected, UNVERIFIED** | Expected to convert and apply the corresponding Toman price following the `_mnswmc_regular_price` write; not independently verified |
 | Toman price update (Toman-only products) | Torob Scraper | Directly updates `regular_price` via WooCommerce API |
 
-**Important:** Torob Scraper does NOT independently apply the converted Toman price for currency-based products. The active currency plugin is responsible for that conversion. This separation of responsibilities is the required integration contract (P03).
+**Important:** Torob Scraper does NOT independently apply the converted Toman price for currency-based products. Subsequent Toman synchronization is expected to be handled by the active currency plugin, but this behavior has not been independently verified. This separation of responsibilities is the required integration contract (P03). Writing `_mnswmc_regular_price` does not by itself prove successful Toman synchronization.
 
 ## Design Patterns
 
 - **Round-robin with failover:** Proxy services tried in rotation; on failure, next service tried.
 - **Guard condition:** `cheapest >= 0.8 × min` — no price update applied if Torob price is below 80% of the minimum price. Suggested price: `max(min, cheapest - discount)`.
 - **Fallback minimum:** If no min price set, use percentage of current price.
-- **Separate price responsibilities:** Torob Scraper updates foreign-currency price; active currency plugin handles Toman conversion for currency products.
+- **Separate price responsibilities:** Torob Scraper updates foreign-currency price (`_mnswmc_regular_price`); subsequent Toman synchronization is expected to be handled by the active currency plugin (UNVERIFIED).
 - **File-based logging:** Tab-separated, auto-trimmed at 5000 lines.
 - **Option-based configuration:** All settings in WordPress options (no custom DB tables).
 - **CPT for lists:** `torob_scrap_list` stores product ID arrays in post meta.

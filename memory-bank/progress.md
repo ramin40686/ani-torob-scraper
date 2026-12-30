@@ -1,12 +1,13 @@
 # Progress
 
-**Last updated:** 2026-12-29
+**Last updated:** 2026-12-30
 
 ## Completed Work
 
 | Date | Task | Branch | Status |
 |------|------|--------|--------|
-| 2026-12-29 | Phase 3.1.2 final consistency corrections (5 corrections: Decision #6 terminology, currency labels, HPOS table, SV-001 severity/likelihood, Phase 3.1.1 Git stats) | `chore/technical-audit-roadmap` | COMPLETE (3 files modified, 1 report created; uncommitted — awaiting owner authorization) |
+| 2026-12-30 | Phase 3.1.3 Memory Bank corrections + review package (guard condition, currency evidence boundary, consistency) | `chore/technical-audit-roadmap` | COMPLETE (commit `d96d83b9115c69a80222780c1ba77df63ae92cb8`, pushed and remotely verified) |
+| 2026-12-29 | Phase 3.1.2 final consistency corrections (5 corrections: Decision #6 terminology, currency labels, HPOS table, SV-001 severity/likelihood, Phase 3.1.1 Git stats) | `chore/technical-audit-roadmap` | COMPLETE (included in commit `d96d83b`, pushed and remotely verified) |
 | 2026-12-29 | Phase 3.1.1 documentation corrections (8 corrections to architecture plan, evidence package, Memory Bank) | `chore/technical-audit-roadmap` | COMPLETE (SV-003 withdrawn, Task 3.18 re-scoped, SV-001 clarified, Owner Decision #6 renamed, currency labels corrected, 55-task backlog preserved) |
 | 2026-12-29 | Architecture and Remediation Plan source-code verification (19 sections, ~1655 lines) | `chore/technical-audit-roadmap` | COMPLETE (15 claims verified, §8.5 HPOS corrected — SV-003 later withdrawn in Phase 3.1.1, 2 new findings, Owner Decision #6 added, Section 19 appended) |
 | 2026-12-29 | Task 4.2 reclassified as Optional Improvement (no supporting audit finding) | `chore/technical-audit-roadmap` | COMPLETE (P-16 reference removed, task excluded from audit-driven count: 54/55) |
