@@ -249,6 +249,7 @@ if (!defined('ABSPATH')) exit;
 
 <!-- جدول نمایش محصولات مانند نسخه‌ی موجود -->
 <form method="post">
+    <?php wp_nonce_field('torob-scraper-dashboard', 'nonce'); ?>
 
     <div style="margin: 10px 0;">
         <button id="bulk-check-button" type="button" class="button button-primary">بررسی قیمت گروهی</button>

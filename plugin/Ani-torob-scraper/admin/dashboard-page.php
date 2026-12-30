@@ -2,7 +2,11 @@
 if (!defined('ABSPATH')) exit;
 
 // ذخیره تغییرات فرم محصولات
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['torob_link'])) {
+if (is_admin() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['torob_link'])) {
+    check_admin_referer('torob-scraper-dashboard', 'nonce');
+    if (!current_user_can('manage_options')) {
+        wp_die(esc_html__('You do not have permission to do this.', 'torob-scraper'));
+    }
 
     // 🟢 محصولات اصلی
     foreach ($_POST['torob_link'] as $product_id => $link) {

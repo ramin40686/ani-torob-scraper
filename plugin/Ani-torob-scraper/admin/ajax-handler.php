@@ -529,13 +529,25 @@ add_action('wp_ajax_torob_scraper_get_scrap_lists', function () {
 
 // 📦 تست قیمت از سرویس فعال از طریق Ajax
 add_action('wp_ajax_torob_test_scraper_ajax', function () {
+    check_ajax_referer('torob-scraper-nonce', 'security');
+
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error(['message' => 'Unauthorized']);
+    }
+
     if (empty($_POST['test_url'])) {
         wp_send_json_error(['message' => 'لینک ارسال نشده است.']);
     }
 
+    $test_url = esc_url_raw(wp_unslash($_POST['test_url']));
+
+    if (!wp_http_validate_url($test_url)) {
+        wp_send_json_error(['message' => 'لینک معتبر نیست.']);
+    }
+
     require_once TOROB_SCRAPER_PATH . 'includes/scraper.php';
 
-    $price = torob_scraper_get_price(trim($_POST['test_url']));
+    $price = torob_scraper_get_price(trim($test_url));
 
     if ($price) {
         wp_send_json_success(['price' => number_format($price)]);

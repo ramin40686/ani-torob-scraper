@@ -100,7 +100,7 @@ $logs_to_show = array_slice($recent_logs, 0, $display_count);
 <script>
 jQuery(document).ready(function($) {
   let offset = <?php echo $display_count; ?>;
-  const allLogs = <?php echo json_encode(array_values($recent_logs)); ?>;
+  const allLogs = <?php echo json_encode(array_values($recent_logs), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 
   $('#load-more-logs').on('click', function() {
     const $tbody = $('#torob-log-body');
@@ -110,15 +110,50 @@ jQuery(document).ready(function($) {
     next.forEach(line => {
       const parts = line.split('\t');
       if (parts.length < 6) return;
-      const html = `<tr>
-        <td>${parts[0]}</td>
-        <td>${parts[1]}</td>
-        <td><a href="${parts[2]}" target="_blank">مشاهده</a></td>
-        <td>${parts[3]}</td>
-        <td>${parts[4]}</td>
-        <td>${Number(parts[5]).toLocaleString()}</td>
-      </tr>`;
-      $tbody.append(html);
+
+      const tr = document.createElement('tr');
+
+      const td1 = document.createElement('td');
+      td1.textContent = parts[0];
+      tr.appendChild(td1);
+
+      const td2 = document.createElement('td');
+      td2.textContent = parts[1];
+      tr.appendChild(td2);
+
+      const td3 = document.createElement('td');
+      let safeUrl = null;
+      try {
+        const parsed = new URL(parts[2]);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          safeUrl = parsed.href;
+        }
+      } catch (e) {}
+      if (safeUrl) {
+        const a = document.createElement('a');
+        a.href = safeUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = 'مشاهده';
+        td3.appendChild(a);
+      } else {
+        td3.textContent = parts[2];
+      }
+      tr.appendChild(td3);
+
+      const td4 = document.createElement('td');
+      td4.textContent = parts[3];
+      tr.appendChild(td4);
+
+      const td5 = document.createElement('td');
+      td5.textContent = parts[4];
+      tr.appendChild(td5);
+
+      const td6 = document.createElement('td');
+      td6.textContent = Number(parts[5]).toLocaleString();
+      tr.appendChild(td6);
+
+      $tbody.append(tr);
     });
 
     if (offset >= allLogs.length) {
