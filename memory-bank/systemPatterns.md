@@ -70,7 +70,7 @@ User/Cron → torob_scraper_apply_prices_for_ids($ids)
 ## Design Patterns
 
 - **Round-robin with failover:** Proxy services tried in rotation; on failure, next service tried.
-- **Guard condition:** 0.8× minimum price prevents catastrophic price drops.
+- **Guard condition:** `cheapest >= 0.8 × min` — no price update applied if Torob price is below 80% of the minimum price. Suggested price: `max(min, cheapest - discount)`.
 - **Fallback minimum:** If no min price set, use percentage of current price.
 - **Separate price responsibilities:** Torob Scraper updates foreign-currency price; active currency plugin handles Toman conversion for currency products.
 - **File-based logging:** Tab-separated, auto-trimmed at 5000 lines.

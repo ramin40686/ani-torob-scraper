@@ -560,7 +560,7 @@ Requires PHP: 7.0
 **Revised action:**
 1. Declare HPOS compatibility using the documented WooCommerce API (not a manual header edit).
 2. Verify HPOS behavior in a staging environment with HPOS enabled before declaring compatibility.
-3. Verify that `_mnswmc_*` meta keys are handled by Navasan's own HPOS layer (out of scope for this plugin).
+3. If a Navasan integration compatibility check is still relevant, describe it as a separate product-metadata integration check, not an HPOS storage requirement.
 
 **Task impact:** Task 3.18 (Declare HPOS compatibility using the documented WooCommerce API) is correctly scoped. No meta access migration is required as part of this task.
 
@@ -1521,7 +1521,7 @@ This section documents the source-code verification of 15 specific claims in thi
 
 #### 19.2.5 Price Update Policy (§6.1) — NEW FINDING
 
-**Plan claim:** Guard condition `cheapest >= 0.8 * $min` prevents catastrophic price drops.
+**Plan claim:** Guard condition `cheapest >= 0.8 * $min` blocks price updates when the Torob price falls below 80% of the minimum price.
 
 **Source evidence:**
 - If `cheapest < 0.8 * $min`, no price is applied (suggested = null).
@@ -1642,7 +1642,7 @@ This section documents the source-code verification of 15 specific claims in thi
 
 | ID | Finding | Severity | Recommendation |
 |----|---------|----------|---------------|
-| SV-001 | No mutex/lock prevents concurrent execution of price-application logic from AJAX (inline) and cron (shared function). Both paths write to the same meta keys. | Medium | The risk is a last-write-wins race condition, not data corruption. A transient-based lock is not a reliable solution (not atomic). Evaluate a proper locking mechanism or accept the risk. Fold into Tier 2. |
+| SV-001 | No mutex/lock prevents concurrent execution of price-application logic from AJAX (inline) and cron (shared function). Both paths write to the same meta keys. | Medium (impact) / Low (likelihood) | The risk is a last-write-wins race condition, not data corruption. Severity (MEDIUM) describes potential impact; practical likelihood (LOW) reflects the narrow timing window. A transient-based lock is not a reliable solution (not atomic). Any future locking design requires an atomic acquisition mechanism and a defined stale-lock recovery strategy. Owner decision: implement a suitable locking mechanism or explicitly accept the documented race risk. Fold into Tier 2. |
 | SV-002 | Price update policy is de facto (hardcoded 0.8 guard) with no owner-documented intent | Low (business) | Owner Decision #6 (§15.8). Resolve before pricing engine. |
 | SV-003 | **WITHDRAWN** — Original claim that direct `postmeta` access is HPOS-incompatible is not supported. The plugin uses standard WooCommerce product APIs and does not use HPOS-specific APIs. The absence of a compatibility declaration is a documentation gap, not evidence of incompatibility. | N/A | §8.5 corrected. Task 3.18 re-scoped to use the documented WooCommerce API. |
 

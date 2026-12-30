@@ -13,7 +13,7 @@ Phase 3 (Architecture & Remediation Plan) — IN PROGRESS (plan document drafted
 
 ## Current Task
 
-Phase 3.1.1 documentation corrections applied (2026-12-29). 8 corrections applied to the architecture plan, evidence package, and Memory Bank: (1) HPOS claims corrected — SV-003 withdrawn, plugin uses standard WooCommerce APIs; (2) Task 3.18 re-scoped to use the documented WooCommerce API; (3) SV-003 withdrawn; (4) SV-001 concurrency risk clarified (last-write-wins, not data corruption; transient lock not reliable); (5) currency Toman sync verification labels corrected; (6) Owner Decision #6 renamed to "Price update policy"; (7) cross-document synchronization; (8) 55-task backlog preserved. Awaiting owner review and approval before implementation begins.
+Phase 3.1 documentation review — awaiting final independent acceptance. All corrections (Phases 3.1.1 and 3.1.2) have been applied locally. Phase 3.1.3 Memory Bank corrections applied (2026-12-30): `systemPatterns.md` guard condition corrected, `activeContext.md` and `progress.md` updated for consistency. Review package produced. Awaiting owner review and final independent acceptance before implementation begins.
 
 ## Completed Work
 
@@ -57,7 +57,7 @@ Phase 3.1.1 documentation corrections applied (2026-12-29). 8 corrections applie
 ## Immediate Next Steps (require explicit owner authorization)
 
 1. Owner review of architecture and remediation plan (`reports/design/architecture-and-remediation-plan.md`).
-2. Owner decisions on 6 open items (Section 15.8): legacy cron removal, admin footer, version numbers, batch size, min-prices.php purpose, price increase/decrease policy.
+2. Owner decisions on 6 open items (Section 15.8): legacy cron removal, admin footer, version numbers, batch size, min-prices.php purpose, price update policy.
 3. Begin Phase 4 implementation (Tier 1 security fixes first) after plan approval.
 4. Merge `chore/phase-0-final-cleanup` into `main` (requires explicit owner authorization).
 
@@ -74,6 +74,7 @@ Phase 3.1.1 documentation corrections applied (2026-12-29). 8 corrections applie
 
 ## Recent Changes
 
+- 2026-12-29: Phase 3.1.2 final consistency corrections applied — 5 corrections: Owner Decision #6 heading corrected to "Price update policy" (unsupported recommendation removed, formula-based description added); currency integration labels narrowed (Main Navasan metadata/rate lookup VERIFIED Torob Scraper-side only, Toman sync UNVERIFIED); HPOS §C.6 table replaced with separate classifications; SV-001 severity (MEDIUM) and practical likelihood (LOW) explicitly distinguished; Phase 3.1.1 Git stats corrected. `memory-bank/systemPatterns.md` guard condition description corrected.
 - 2026-12-29: Phase 3.1.1 documentation corrections applied — 8 corrections to architecture plan, evidence package, and Memory Bank. SV-003 (HPOS) withdrawn. Task 3.18 re-scoped to use documented WooCommerce API. SV-001 clarified (last-write-wins, not data corruption). Owner Decision #6 renamed to "Price update policy". Currency Toman sync labels corrected. 55-task backlog preserved.
 - 2026-12-29: Architecture and remediation plan source-code verified — 15 plan claims verified against all 12 PHP source files. §8.5 HPOS claim corrected (SV-003 later withdrawn in Phase 3.1.1 — plugin uses standard WooCommerce APIs, no HPOS-specific code). 2 new findings: SV-001 (no mutex for concurrent AJAX/cron execution — last-write-wins risk), SV-002 (price update policy is de facto). Owner Decision #6 added (price update policy). Section 19 (Source Code Verification Record) appended. Document now has 19 sections, ~1655 lines.
 - 2026-12-29: Task 4.2 reclassified as "Optional Improvement — No supporting audit finding." Removed unsupported P-16 reference. Task is not a remediation of any Stage 2 finding and is excluded from the audit-driven remediation count (54 of 55 tasks are audit-driven). Validation record (Section 18) updated with task classification summary.
