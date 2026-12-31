@@ -337,8 +337,12 @@ deduplicable and do not collide with the recurring schedule:
   disabled no-ops cleanly (section 7).
 - **No duplicate continuation chains:** the continuation is scheduled on a
   dedicated hook (different hooks never collide in `wp_schedule_single_event()`),
-  and a recurring dispatch that finds a run already in progress (continuation
-  transient present and fresh) **no-ops** instead of forking a second chain. The
+  and a recurring dispatch that finds a run already in progress no-ops instead of
+  forking a second chain **only when** the continuation transient exists and is
+  fresh **and** `wp_next_scheduled( $cont_hook, $cont_args )` confirms the
+  continuation is actually scheduled; if no continuation is confirmed, the
+  recurring dispatch resumes the run from the transient's `remaining` state under
+  the shared lock (section 5.4). The
   runner pre-checks `wp_next_scheduled( $cont_hook, $cont_args )` and calls
   `wp_schedule_single_event( …, true )`, branching on the result: a
   `WP_Error` `duplicate_event` is accepted as "a continuation is already
