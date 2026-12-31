@@ -185,7 +185,8 @@ function torob_scraper_acquire_exec_lock( $ttl = 600 ) {
     global $wpdb;
     $token        = wp_generate_password( 24, false, false ) . '|' . time();
     $stale_before = time() - $ttl;
-    $result = $wpdb->query( $wpdb->prepare(
+    // Atomic conditional write: prevents the race (at most one writer wins).
+    $wpdb->query( $wpdb->prepare(
         "INSERT INTO {$wpdb->options} (option_name, option_value, autoload)
          VALUES (%s, %s, 'no')
          ON DUPLICATE KEY UPDATE
@@ -197,8 +198,13 @@ function torob_scraper_acquire_exec_lock( $ttl = 600 ) {
            )",
         'torob_scraper_exec_lock', $token, $stale_before, $token
     ) );
-    // 1 = inserted (was absent), 2 = updated (we won), 0 = unchanged (held & fresh)
-    return ( 1 === $result || 2 === $result ) ? $token : false;
+    // Ownership is confirmed by a token read-back, NOT by affected rows
+    // (affected rows is unreliable under CLIENT_FOUND_ROWS).
+    $stored = $wpdb->get_var( $wpdb->prepare(
+        "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+        'torob_scraper_exec_lock'
+    ) );
+    return ( $token === $stored ) ? $token : false;
 }
 
 function torob_scraper_release_exec_lock( $token ) {
@@ -215,15 +221,30 @@ function torob_scraper_release_exec_lock( $token ) {
 `option_name`, `option_value`, `autoload`. There is **no** `option_modified`
 column, so the acquire timestamp is embedded in `option_value` itself
 (`{token}|{acquired_at}`) and read back with `SUBSTRING_INDEX(…, '|', -1)`.
-The affected-rows return value is the ownership signal: `1` (row inserted) or
-`2` (row changed to our token) means we own the lock; `0` (row unchanged, i.e.
-held and fresh) means we lost. Because the only value the statement can write is
-our own token, affected-rows `1`/`2` is a sound ownership proof. Release matches
-the full token, so a process can never release a lock it does not own.
+
+**Ownership is confirmed by a token read-back, not by affected rows.** The
+atomic conditional write's job is to **prevent the race** — MySQL serializes
+concurrent writers on the `option_name` unique key, so at most one of them can
+set the value to its own token. But the affected-rows return value of
+`$wpdb->query()` is **not** a reliable ownership signal: under the
+`CLIENT_FOUND_ROWS` flag it reports matched rows rather than changed rows, so a
+`1`/`2` reading cannot be trusted as proof of ownership across all MySQL client
+configurations. Ownership is therefore confirmed by a **separate read-back**:
+after the write, the lock value is read with an independent `SELECT` and compared
+to the requester's token. Only an **exact match** confirms ownership; a mismatch,
+or a failed/ambiguous read-back, means the requester does **not** own the lock
+and must treat the acquire as failed. Release still matches the full token, so a
+process can never release a lock it does not own.
 
 **Why this is race-free and stale-safe:**
-- **Atomicity:** the acquire is a single statement; the `option_name` unique key
-  forces row-level serialization of concurrent acquirers. No read-then-write gap.
+- **Atomicity (race prevention):** the acquire is a single statement; the
+  `option_name` unique key forces row-level serialization of concurrent
+  acquirers. No read-then-write gap. This is what prevents two acquirers from
+  both winning.
+- **Ownership (token read-back):** after the atomic write, the lock value is
+  read back and compared to the requester's token; only an exact match confirms
+  ownership. This makes ownership independent of the affected-rows return value
+  (which is unreliable under `CLIENT_FOUND_ROWS`).
 - **Stale recovery:** the `IF(… < stale_before …)` clause lets a new acquirer
   take over a lock whose `acquired_at` is older than the TTL — no manual
   "is it stale?" read needed.
@@ -303,7 +324,7 @@ deduplicable and do not collide with the recurring schedule:
 | Stale locks / interrupted runs / expiry | TTL in the acquire `IF`; token-matched release. |
 | Don't change custom schedules | Recurring `torob_custom_{id}` events untouched; deferral is a separate single event. |
 | Avoid duplicate execution on multi-dispatch | Second dispatch finds the lock held, defers (deduped). |
-| No duplicate continuation chains | Continuation uses a dedicated hook; `wp_next_scheduled()` pre-check + return-value handling of `wp_schedule_single_event()` (10-min duplicate window); a recurring dispatch no-ops while a run is in progress (transient present). |
+| No duplicate continuation chains | Continuation uses a dedicated hook; `wp_next_scheduled()` pre-check + return-value handling of `wp_schedule_single_event()` (10-min duplicate window); a recurring dispatch no-ops while a run is in progress (transient present and continuation confirmed). |
 | Atomic, not ordinary transients | Single-statement conditional write on `wp_options`. |
 
 ### 4.5 Deadlock / lost-job / delay analysis
@@ -374,9 +395,13 @@ on work-hook fire (source = 'recurring' | 'continuation' | 'deferral'):
   1. token = acquire_exec_lock(TTL)
   2. if !token: schedule_defer(); return            // blocked by another run
   3. state = get_transient(batch_key)
-     if source == 'recurring' && state && state.started within TTL:
-         release_exec_lock(token); return           // run in progress; continuation owns it
      if state && state.started within TTL:
+         // A run is in progress (transient present and fresh). The transient
+         // alone does NOT prove a continuation is queued — confirm it.
+         if source == 'recurring' && wp_next_scheduled(cont_hook, cont_args):
+             release_exec_lock(token); return   // continuation confirmed; it owns the run
+         // Otherwise (recurring with no confirmed continuation, or a
+         // continuation/deferral dispatch): resume from the transient.
          ids   = state.remaining
          action = state.action
      else:
@@ -420,10 +445,39 @@ Notes:
   (the transient still holds `remaining`, so the next recurring dispatch resumes
   the run). This guarantees at most one pending continuation per executor and
   never silently treats a failure as success. `[RECOMMENDATION]`
-- **Reservation:** when a recurring dispatch fires while a run is in progress
-  (transient present and fresh), it **no-ops** (step 3) — the continuation chain
-  owns the run. This guarantees at most one continuation chain per executor and
-  prevents the recurring event from forking a second chain. `[RECOMMENDATION]`
+- **Reservation (refined):** when a recurring dispatch fires while a run is in
+  progress (transient present and fresh), the transient **alone does not prove**
+  a continuation is queued. The dispatch confirms via
+  `wp_next_scheduled( cont_hook, cont_args )`:
+  - **Continuation confirmed** → the recurring dispatch **no-ops** (step 3); the
+    continuation chain owns the run. This guarantees at most one continuation
+    chain per executor and prevents the recurring event from forking a second
+    chain.
+  - **No continuation confirmed** (its registration failed, or it already fired
+    and was lost) → the recurring dispatch **resumes the run from the
+    transient's `remaining`** (step 3) instead of no-op'ing. This is what makes
+    a failed continuation registration recoverable: the run is not stuck until
+    the transient expires.
+  The check and the resume both happen **under the shared lock** (step 3 is
+  after the acquire in steps 1–2), so two dispatches can never consume the same
+  state simultaneously. `[RECOMMENDATION]`
+- **Recovery scenarios (continuation registration outcome):** the design must
+  handle every outcome of the continuation `wp_schedule_single_event()` call:
+  - **A. Scheduled successfully** (`true`): the next recurring dispatch confirms
+    the pending continuation via `wp_next_scheduled()` and no-ops; no second
+    chain is forked.
+  - **B. `duplicate_event`**: a same-hook + same-args event already exists within
+    the 10-minute window. The runner confirms via `wp_next_scheduled()` that a
+    continuation is actually pending; **only if confirmed** is it treated as
+    pending. If not confirmed, it is a scheduling failure (case C).
+  - **C. `could_not_set` or any other real error**: the continuation was **not**
+    scheduled. The transient still holds `remaining`; the **next recurring
+    dispatch resumes the run** from the transient (no confirmed continuation →
+    resume, per the refined step 3). No product is dropped.
+  - **D. Two dispatches recover the same state simultaneously**: the shared lock
+    serializes them; only one processes the state at a time, so there is no
+    parallel execution or double consumption.
+  In no case is a scheduling failure silently treated as success. `[RECOMMENDATION]`
 - **Recovery semantics (at-least-once, not exactly-once):** the continuation
   state is saved **after** each batch completes. If a run is interrupted
   mid-batch, the transient still holds the pre-batch `remaining`, so the
@@ -607,20 +661,23 @@ task; this task is design only.)
 | T8 | Same due event dispatched from two requests | One run executes; the other defers; no double execution. |
 | T9 | Deferral fires after the holder releases | The deferred run acquires the lock and proceeds. |
 | T10 | Deferral already pending when another block occurs | Only one deferral event exists (dedup). |
+| T27 | Acquire where the read-back `SELECT` fails or returns an ambiguous value | Ownership is **not** confirmed; the acquirer returns `false` even if the atomic write reported a changed row. |
 
 ### Batch / continuation (req. C)
 
 | ID | Case | Expected |
 |----|------|----------|
-| T11 | List of `N > BATCH_SIZE` products, `check` | Runs in `ceil(N/BATCH_SIZE)` steps; every product checked exactly once; no duplicates, no skips. |
+| T11 | List of `N > BATCH_SIZE` products, `check` | **No interruption:** runs in `ceil(N/BATCH_SIZE)` steps; every product checked exactly once (no duplicates, no skips). **With interruption:** the interrupted batch may be re-processed (at-least-once); no product is skipped and the final result is the correct set. The guarantee is **at-least-once, not exactly-once** (see T25). |
 | T12 | `check_apply` batch | For each batch, check runs **before** apply; apply reads that batch's fresh prices. |
 | T13 | Run interrupted after batch 1 (simulate) | Next fire resumes from `remaining`; batch-1 products not re-fetched. |
 | T14 | Continuation transient expires before resume | Next run starts fresh; final state still correct (idempotent). |
 | T15 | No `sleep()` on any cron path | `grep` for `sleep(` in cron execution paths returns nothing. |
 | T16 | Lock is released after each batch | A second executor can acquire between batches (lock not held across the whole list). |
-| T24 | Recurring event fires while a continuation chain is in progress (transient present) | Recurring dispatch no-ops; no second continuation chain forked; the in-progress chain continues. |
+| T24 | Recurring event fires while a continuation chain is in progress (transient present **and** continuation confirmed via `wp_next_scheduled( cont_hook, cont_args )`) | Recurring dispatch no-ops; no second continuation chain forked; the in-progress chain continues. |
 | T25 | Run interrupted mid-batch (simulate) | Resume re-processes the interrupted batch (up to `BATCH_SIZE` re-fetched); no product skipped. At-least-once, not exactly-once. |
 | T26 | Continuation schedule returns `WP_Error` `duplicate_event` (same-hook + same-args event within 10 min) | Runner confirms the pending continuation via `wp_next_scheduled( cont_hook, cont_args )`; only if confirmed does the chain continue via the existing event. If not confirmed, or if a different `WP_Error` (e.g. `could_not_set`) is returned, the scheduling is marked as failed (never assumed to be a pending continuation); the transient still holds `remaining`, so the next recurring dispatch resumes the run. |
+| T28 | Recurring event fires while a transient is present but **no** continuation is scheduled (continuation registration failed) | Recurring dispatch resumes the run from the transient's `remaining`; no product dropped. (Scenario C.) |
+| T29 | Two dispatches (recurring + deferral) fire simultaneously for the same executor with a pending state | Shared lock serializes them; only one processes the state; no parallel execution or double consumption. (Scenario D.) |
 
 ### Daily feature / P-13 (req. A, D)
 
@@ -638,17 +695,33 @@ task; this task is design only.)
 | T21 | Job deleted while a deferral/continuation is pending | Pending events no-op cleanly; no error; transients cleaned. |
 | T22 | Deactivation | All job/deferral events cleared; batch transients deleted; lock reset to `'0'`. |
 | T23 | AJAX bulk (E5) and product save (E6) | Behavior unchanged (no lock added); still work as before. |
-## 10. Genuine Unresolved Owner Decisions
+## 10. Owner Decisions (Resolved)
 
-These are the only points that require an owner choice before implementation.
-Everything else in this document is a source-grounded recommendation.
+The following decisions were raised during the design and have since been
+resolved by the owner. They are recorded here for traceability; they are **not**
+open items. Everything else in this document is a source-grounded
+recommendation.
 
-| ID | Decision | Options | Recommendation | Why it is the owner's call |
-|----|----------|---------|----------------|---------------------------|
-| **D1** | **Daily run action type** | (a) check-only (current `run_auto_update` semantics) · (b) check+apply | **(a) check-only** | Changing the daily feature to auto-apply prices is a product-behavior change the owner must approve (req. A says do not silently change its purpose). |
-| **D2** | **Accept the deferral+recurring double-run trade-off?** | (a) Accept (simplest; idempotent) · (b) Suppress the recurring slot while a deferral is pending (more code, touches scheduling) | **(a) Accept** | Option (b) would "change existing custom Cron schedules," which req. B says to avoid. The double-run is a minor efficiency cost, not a correctness issue. |
-| **D3** | **Lock TTL and batch size defaults** | TTL: 600s (rec.) · Batch: 10 (rec.), tunable | **TTL 600s, batch 10** | Final values depend on the production host's `max_execution_time` and the number of active crawl services, which are not verified in this workspace. Owner should confirm against the live host. |
-| **D4** | **Scope of the deactivation cleanup** | (a) Full cleanup (clear all events + transients + reset lock) · (b) Minimal (only what this task adds) | **(a) Full** | Full cleanup also resolves the pre-existing H-06 (custom jobs not cleared on deactivation). Owner must confirm whether H-06 is in scope for this change or a separate task. |
+| ID | Decision | Owner decision | Status |
+|----|----------|----------------|--------|
+| **D1** | **Daily run action type** | Daily is **check-only**; it does **not** apply prices. | **ACCEPTED** |
+| **D2** | **Deferral + recurring double-run trade-off** | The trade-off is **accepted** (a contended job may run twice; both runs are serialized by the lock and idempotent). | **ACCEPTED** |
+| **D3** | **Lock TTL and batch size defaults** | Initial values **accepted**: `BATCH_SIZE = 10`, `TTL = 600s`. | **PROVISIONALLY ACCEPTED** |
+| **D4** | **Scope of the deactivation cleanup** | **Full cleanup** is confirmed (clear all job/deferral/continuation events + delete batch transients + reset lock). | **ACCEPTED** |
+
+### D3 — validation limitation (reconcile before operational deployment)
+
+The D3 values are **provisional**. Before the implementation is deployed
+operationally, `TTL` and `BATCH_SIZE` must be reconciled against the real
+production host, because:
+
+- The production server's actual `max_execution_time` has **not** been verified.
+- The number of active proxy/crawl services in the production environment has
+  **not** been verified.
+
+Therefore the values must be tuned to the real server constraints at
+implementation time and before operational deployment. **No production check is
+performed as part of this design task.**
 
 ### Explicitly out of scope (not decisions, just boundaries)
 
