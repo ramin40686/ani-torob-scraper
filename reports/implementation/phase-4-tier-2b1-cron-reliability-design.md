@@ -186,8 +186,8 @@ function torob_scraper_acquire_exec_lock( $ttl = 600 ) {
     $token        = wp_generate_password( 24, false, false ) . '|' . time();
     $stale_before = time() - $ttl;
     $result = $wpdb->query( $wpdb->prepare(
-        "INSERT INTO {$wpdb->options} (option_name, option_value, option_modified, autoload)
-         VALUES (%s, %s, NOW(), 'no')
+        "INSERT INTO {$wpdb->options} (option_name, option_value, autoload)
+         VALUES (%s, %s, 'no')
          ON DUPLICATE KEY UPDATE
            option_value = IF(
                option_value = '0'
@@ -210,6 +210,16 @@ function torob_scraper_release_exec_lock( $token ) {
     ) );
 }
 ```
+
+**Schema note:** `wp_options` has exactly four columns — `option_id`,
+`option_name`, `option_value`, `autoload`. There is **no** `option_modified`
+column, so the acquire timestamp is embedded in `option_value` itself
+(`{token}|{acquired_at}`) and read back with `SUBSTRING_INDEX(…, '|', -1)`.
+The affected-rows return value is the ownership signal: `1` (row inserted) or
+`2` (row changed to our token) means we own the lock; `0` (row unchanged, i.e.
+held and fresh) means we lost. Because the only value the statement can write is
+our own token, affected-rows `1`/`2` is a sound ownership proof. Release matches
+the full token, so a process can never release a lock it does not own.
 
 **Why this is race-free and stale-safe:**
 - **Atomicity:** the acquire is a single statement; the `option_name` unique key
@@ -235,11 +245,40 @@ When a callback cannot acquire the lock it must **reschedule itself**, not drop
 the work. Use a **dedicated deferral hook** per executor so deferrals are
 deduplicable and do not collide with the recurring schedule:
 
-| Executor | Work hook | Deferral hook (single event) |
-|----------|-----------|-------------------------------|
-| Daily | `torob_scraper_cron_event` | `torob_scraper_daily_defer` |
-| Custom job `{id}` | `torob_scraper_run_job_{id}` | `torob_scraper_job_defer_{id}` |
+| Executor | Work hook (recurring) | Continuation hook (single) | Deferral hook (single) |
+|----------|-----------------------|----------------------------|------------------------|
+| Daily | `torob_scraper_cron_event` | `torob_scraper_daily_cont` | `torob_scraper_daily_defer` |
+| Custom job `{id}` | `torob_scraper_run_job_{id}` | `torob_scraper_job_cont_{id}` | `torob_scraper_job_defer_{id}` |
 
+- **Continuation hook:** the next batch of an in-progress run is scheduled on a
+  **dedicated continuation hook**, distinct from the recurring work hook.
+  `wp_schedule_single_event()` treats a new event as a **duplicate** (silently
+  dropping it and returning `false`) if an event with the **same hook and same
+  args** is already scheduled within a **10-minute window** — not merely at the
+  same timestamp. Different hooks never collide regardless of timing, so a
+  dedicated continuation hook keeps the continuation unambiguous against the
+  recurring work hook. `[RECOMMENDATION]`
+- **Continuation scheduling is deduped and return-checked:** before scheduling
+  the next continuation, the runner checks `wp_next_scheduled( $cont_hook,
+  $cont_args )`. If a continuation is already pending, it does **not** schedule
+  another (avoids the 10-minute-window drop; guarantees at most one pending
+  continuation per executor). If none is pending, it calls
+  `wp_schedule_single_event( time() + CONT_DELAY, $cont_hook, $cont_args, true )`
+  — the 4th argument `$wp_error = true` makes failures return a `WP_Error` with a
+  specific code instead of a bare `false` — and **branches on the result**:
+  - `true` → scheduled; the chain continues normally.
+  - `WP_Error` with code `duplicate_event` → a same-hook + same-args
+    event already exists within the 10-minute window. The runner then confirms
+    via `wp_next_scheduled( $cont_hook, $cont_args )` that a continuation is
+    actually pending; **only if confirmed** does it accept that the existing
+    event will continue the run. If not confirmed, it is treated as a scheduling
+    failure (below).
+  - Any other `WP_Error` (e.g. `could_not_set`, `invalid_timestamp`) → the
+    continuation was **not** scheduled; this is a **scheduling failure** and is
+    never assumed to be a pending continuation. The transient still holds the
+    `remaining` state, so the next recurring dispatch resumes the run (existing
+    recovery path).
+  `[RECOMMENDATION]`
 - Deferral callback simply re-dispatches the work hook:
   `do_action( $work_hook )`. Registered on `init` alongside the work callback.
 - **Dedup:** before scheduling, `if ( ! wp_next_scheduled( $defer_hook ) )` then
@@ -264,6 +303,7 @@ deduplicable and do not collide with the recurring schedule:
 | Stale locks / interrupted runs / expiry | TTL in the acquire `IF`; token-matched release. |
 | Don't change custom schedules | Recurring `torob_custom_{id}` events untouched; deferral is a separate single event. |
 | Avoid duplicate execution on multi-dispatch | Second dispatch finds the lock held, defers (deduped). |
+| No duplicate continuation chains | Continuation uses a dedicated hook; `wp_next_scheduled()` pre-check + return-value handling of `wp_schedule_single_event()` (10-min duplicate window); a recurring dispatch no-ops while a run is in progress (transient present). |
 | Atomic, not ordinary transients | Single-statement conditional write on `wp_options`. |
 
 ### 4.5 Deadlock / lost-job / delay analysis
@@ -274,6 +314,19 @@ deduplicable and do not collide with the recurring schedule:
 - **Lost jobs:** none. A blocked run is always rescheduled as a deferral; a
   crashed holder is recovered by the TTL; a deferral that finds the job deleted/
   disabled no-ops cleanly (section 7).
+- **No duplicate continuation chains:** the continuation is scheduled on a
+  dedicated hook (different hooks never collide in `wp_schedule_single_event()`),
+  and a recurring dispatch that finds a run already in progress (continuation
+  transient present and fresh) **no-ops** instead of forking a second chain. The
+  runner pre-checks `wp_next_scheduled( $cont_hook, $cont_args )` and calls
+  `wp_schedule_single_event( …, true )`, branching on the result: a
+  `WP_Error` `duplicate_event` is accepted as "a continuation is already
+  pending" **only after** confirming via `wp_next_scheduled( $cont_hook,
+  $cont_args )`; any other `WP_Error` is a scheduling failure, never assumed to
+  be a pending continuation. This keeps at most one pending continuation per
+  executor and never silently treats a failure as success. The transient is the
+  per-executor reservation: its presence means "a run owns this executor."
+  `[RECOMMENDATION]`
 - **Unnecessary delay:** the critical section is one batch (seconds to ~5 min in
   the worst case), not a whole list. Deferral delay is a fixed 5 min and only
   applies under contention. Normal (uncontended) runs are unaffected.
@@ -317,10 +370,12 @@ and a **continuation single event** that processes the next batch.
 ### 5.4 Unified callback flow (daily and custom jobs share this)
 
 ```
-on work-hook fire (or deferral/continuation re-dispatch):
+on work-hook fire (source = 'recurring' | 'continuation' | 'deferral'):
   1. token = acquire_exec_lock(TTL)
   2. if !token: schedule_defer(); return            // blocked by another run
   3. state = get_transient(batch_key)
+     if source == 'recurring' && state && state.started within TTL:
+         release_exec_lock(token); return           // run in progress; continuation owns it
      if state && state.started within TTL:
          ids   = state.remaining
          action = state.action
@@ -332,7 +387,15 @@ on work-hook fire (or deferral/continuation re-dispatch):
   5. run_action(action, batch)        // see 5.5 for check_apply ordering
   6. if remaining:
          set_transient(batch_key, {remaining, action, started}, HOUR_IN_SECONDS)
-         schedule_single_event(time()+CONT_DELAY, work_hook)   // continuation
+         if !wp_next_scheduled(cont_hook, cont_args):   // dedup: at most one pending
+             res = schedule_single_event(time()+CONT_DELAY, cont_hook, cont_args, true)
+             // res==true: scheduled; chain continues.
+             // res is WP_Error 'duplicate_event': confirm via
+             //   wp_next_scheduled(cont_hook, cont_args); only if confirmed does
+             //   the existing event continue the run; else treat as failure.
+             // res is any other WP_Error: scheduling FAILED; never assume a
+             //   pending continuation. Transient still holds `remaining`, so the
+             //   next recurring dispatch resumes the run.
      else:
          delete_transient(batch_key)
          mark_last_run()
@@ -342,12 +405,35 @@ on work-hook fire (or deferral/continuation re-dispatch):
 Notes:
 - The lock is **released at step 7**, i.e. after one batch, before the
   continuation fires. So the lock is never held across batches. `[RECOMMENDATION]`
-- The continuation re-fires the **same work hook**, so it re-enters step 1 and
-  re-acquires the lock. If another run grabbed the lock in the meantime, this
-  continuation defers (step 2) instead of running concurrently.
-- `schedule_single_event` for the continuation is **not** deduped against the
-  deferral hook; it is the work hook itself, so at most one continuation is
-  pending per executor (each batch schedules exactly one next step).
+- The continuation is scheduled on a **dedicated continuation hook** (not the
+  recurring work hook). Different hooks never collide in `wp_schedule_single_event()`
+  regardless of timing, so a recurring dispatch can never be confused with a
+  continuation or consume the same continuation state twice. `[RECOMMENDATION]`
+- **10-minute duplicate window + return-value handling:** `wp_schedule_single_event()`
+  drops a new event if a same-hook + same-args event is already scheduled within
+  10 minutes. The runner calls it with `$wp_error = true` and branches on the
+  result: `true` = scheduled; `WP_Error` `duplicate_event` = a duplicate
+  was detected, so it confirms via `wp_next_scheduled( cont_hook, cont_args )`
+  that a continuation is actually pending and **only then** accepts that the
+  existing event continues the run; any other `WP_Error` (e.g. `could_not_set`)
+  = a **scheduling failure** that is never assumed to be a pending continuation
+  (the transient still holds `remaining`, so the next recurring dispatch resumes
+  the run). This guarantees at most one pending continuation per executor and
+  never silently treats a failure as success. `[RECOMMENDATION]`
+- **Reservation:** when a recurring dispatch fires while a run is in progress
+  (transient present and fresh), it **no-ops** (step 3) — the continuation chain
+  owns the run. This guarantees at most one continuation chain per executor and
+  prevents the recurring event from forking a second chain. `[RECOMMENDATION]`
+- **Recovery semantics (at-least-once, not exactly-once):** the continuation
+  state is saved **after** each batch completes. If a run is interrupted
+  mid-batch, the transient still holds the pre-batch `remaining`, so the
+  interrupted batch is **re-processed** on resume (up to `BATCH_SIZE` products
+  re-fetched). No product is ever **skipped**. Because check and apply are
+  idempotent, re-processing is safe. This is a **safe retry** guarantee
+  (at-least-once), **not** an exactly-once guarantee. Per-product "processed"
+  markers are deliberately **not** added: they would be an unnecessary
+  per-product database write for a benefit (exactly-once) that the idempotent
+  check/apply operations already make unnecessary. `[RECOMMENDATION]`
 
 ### 5.5 Preserving check-before-apply for `check_apply`
 
@@ -451,7 +537,7 @@ separate decision (section 10, D3). `[RECOMMENDATION]`
 | Failure | Detection | Recovery | Outcome |
 |---------|-----------|----------|---------|
 | **Crash while holding lock** (fatal error, restart) | Lock `acquired_at` older than TTL | Next acquire's `IF(… < stale_before …)` takes over the stale lock | No permanent block; max wait = TTL (10 min). |
-| **Interrupted mid-batch** (PHP timeout) | Continuation transient still present with `remaining` | Next work-hook fire (recurring slot, deferral, or continuation) resumes from `remaining` | No skipped IDs; already-checked IDs not re-fetched. |
+| **Interrupted mid-batch** (PHP timeout) | Continuation transient still present with pre-batch `remaining` | Next continuation fire resumes from `remaining`; the interrupted batch is re-processed | No skipped IDs; up to `BATCH_SIZE` products in the interrupted batch may be re-fetched (safe, idempotent). At-least-once, not exactly-once. |
 | **Continuation transient expires** (idle > 1h) | `get_transient` returns false / `started` stale | Run starts fresh from `full_id_set()` | Safe (idempotent); re-checks the whole set once. |
 | **Duplicate dispatch** (two requests, same due event) | Second acquire returns `false` (lock held) | Second run defers via its deferral hook (deduped) | Only one run executes; the other retries later. |
 | **Job deleted/disabled while a deferral/continuation is pending** | Callback re-reads `torob_scraper_cron_jobs`; job absent or `active=false` | No-op: delete any batch transient, do not reschedule, return | No orphaned work; no error. |
@@ -467,7 +553,8 @@ run, retry) converges to the correct state without manual intervention.
 
 **Cleanup on deactivation:** the existing deactivation hook clears only
 `torob_scraper_cron_event`. It should also (a) clear all
-`torob_scraper_run_job_{id}`, `torob_scraper_job_defer_{id}`, and
+`torob_scraper_run_job_{id}`, `torob_scraper_job_cont_{id}`,
+`torob_scraper_job_defer_{id}`, `torob_scraper_daily_cont`, and
 `torob_scraper_daily_defer` events, and (b) delete any `torob_scraper_batch_*`
 transients and reset `torob_scraper_exec_lock` to `'0'`. This is a small addition
 to the existing `register_deactivation_hook` and prevents orphaned events/locks
@@ -488,7 +575,7 @@ plugins, no new tables. `[RECOMMENDATION]`
 | | Constants `TOROB_SCRAPER_BATCH_SIZE`, `TOROB_SCRAPER_LOCK_TTL`, `TOROB_SCRAPER_CONT_DELAY`, `TOROB_SCRAPER_DEFER_DELAY` | New. Tunable knobs (section 5.6/5.7). |
 | `torob-scraper.php` | `require_once` block (line ~15-23) | Add `require_once` for `cron-coordinator.php`. |
 | | `init` closure (lines 76-143) | Replace the inline `switch`/`sleep(10)` body with: acquire lock → `torob_scraper_run_batch()` → release. Remove `sleep(10)`. |
-| | `init` (new) | Register `add_action('torob_scraper_cron_event', 'torob_scraper_run_auto_update')` (H-01) and the deferral callbacks (`torob_scraper_daily_defer`, `torob_scraper_job_defer_{id}`). |
+| | `init` (new) | Register `add_action('torob_scraper_cron_event', 'torob_scraper_run_auto_update')` (H-01), the deferral callbacks (`torob_scraper_daily_defer`, `torob_scraper_job_defer_{id}`), and the continuation callbacks (`torob_scraper_daily_cont`, `torob_scraper_job_cont_{id}`). |
 | | `register_deactivation_hook` (lines 43-45) | Extend to clear job/deferral events, delete batch transients, reset lock (section 7). |
 | `includes/updater.php` | `torob_scraper_run_auto_update()` (lines 10-28) | Refactor body to the bounded flow: acquire lock → `torob_scraper_run_batch( all_linked_ids, 'check', 'torob_scraper_batch_daily' )` → release. Keep the function name and its check-all purpose. |
 | `includes/functions-cron.php` | `torob_scraper_check_prices_for_ids( $ids )` | **No signature change.** Keep as the per-batch worker (it already persists incrementally). Optionally add an early `in_array` guard parity with apply. Not made unbounded-safe here; bounding is done by the caller. |
@@ -531,6 +618,9 @@ task; this task is design only.)
 | T14 | Continuation transient expires before resume | Next run starts fresh; final state still correct (idempotent). |
 | T15 | No `sleep()` on any cron path | `grep` for `sleep(` in cron execution paths returns nothing. |
 | T16 | Lock is released after each batch | A second executor can acquire between batches (lock not held across the whole list). |
+| T24 | Recurring event fires while a continuation chain is in progress (transient present) | Recurring dispatch no-ops; no second continuation chain forked; the in-progress chain continues. |
+| T25 | Run interrupted mid-batch (simulate) | Resume re-processes the interrupted batch (up to `BATCH_SIZE` re-fetched); no product skipped. At-least-once, not exactly-once. |
+| T26 | Continuation schedule returns `WP_Error` `duplicate_event` (same-hook + same-args event within 10 min) | Runner confirms the pending continuation via `wp_next_scheduled( cont_hook, cont_args )`; only if confirmed does the chain continue via the existing event. If not confirmed, or if a different `WP_Error` (e.g. `could_not_set`) is returned, the scheduling is marked as failed (never assumed to be a pending continuation); the transient still holds `remaining`, so the next recurring dispatch resumes the run. |
 
 ### Daily feature / P-13 (req. A, D)
 
