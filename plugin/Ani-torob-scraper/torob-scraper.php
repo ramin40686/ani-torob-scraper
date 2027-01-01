@@ -16,6 +16,7 @@ require_once TOROB_SCRAPER_PATH . 'includes/functions-cron.php';
 require_once TOROB_SCRAPER_PATH . 'admin/ajax-handler.php';
 require_once TOROB_SCRAPER_PATH . 'includes/meta-box.php';
 require_once TOROB_SCRAPER_PATH . 'includes/scraper.php';
+require_once TOROB_SCRAPER_PATH . 'includes/cron-coordinator.php';
 require_once TOROB_SCRAPER_PATH . 'includes/updater.php';
 require_once TOROB_SCRAPER_PATH . 'admin/dashboard-page.php';
 require_once TOROB_SCRAPER_PATH . 'includes/rest-api.php';
@@ -41,7 +42,33 @@ add_action('admin_enqueue_scripts', function($hook) {
 
 // پاکسازی کرون‌جاب هنگام غیرفعال‌سازی افزونه
 register_deactivation_hook(__FILE__, function () {
+    // رویداد روزانه (موجود).
     wp_clear_scheduled_hook('torob_scraper_cron_event');
+
+    // رویدادهای ادامه و تعویق روزانه.
+    wp_clear_scheduled_hook('torob_scraper_daily_cont');
+    wp_clear_scheduled_hook('torob_scraper_daily_defer');
+
+    // رویدادهای هر کرون‌جاب اختصاصی + حذف ترانزیت‌های دسته‌ای.
+    $jobs = get_option('torob_scraper_cron_jobs', []);
+    foreach ($jobs as $job) {
+        if (empty($job['id'])) continue;
+        $job_id = $job['id'];
+        wp_clear_scheduled_hook('torob_scraper_run_job_' . $job_id);
+        wp_clear_scheduled_hook('torob_scraper_job_cont_' . $job_id);
+        wp_clear_scheduled_hook('torob_scraper_job_defer_' . $job_id);
+        delete_transient('torob_scraper_batch_' . $job_id);
+    }
+
+    // ترانزیت دسته‌ای روزانه.
+    delete_transient('torob_scraper_batch_daily');
+
+    // بازنشانی قفل اجرای مشترک به حالت آزاد.
+    global $wpdb;
+    $wpdb->query($wpdb->prepare(
+        "UPDATE {$wpdb->options} SET option_value = '0' WHERE option_name = %s",
+        'torob_scraper_exec_lock'
+    ));
 });
 
 // بررسی وضعیت چک‌باکس و ثبت رویداد کرون در زمان بارگذاری افزونه
@@ -74,70 +101,37 @@ add_action('admin_menu', function () {
 
 // ✅ اجرای واقعی کرون‌جاب‌ها هنگام فراخوانی توسط wp-cron
 add_action('init', function () {
-    $jobs = get_option('torob_scraper_cron_jobs', []);
+    // رویداد روزانه (H-01: اتصال رویداد روزانه به تابع به‌روزرسانی).
+    add_action('torob_scraper_cron_event', 'torob_scraper_run_auto_update');
 
+    // رویداد ادامه روزانه.
+    add_action('torob_scraper_daily_cont', function () {
+        torob_scraper_handle_cron_dispatch(null, 'continuation');
+    });
+
+    // رویداد تعویق روزانه (بازتلاش با منبع deferral — اجرای تازه نمی‌سازد).
+    add_action('torob_scraper_daily_defer', function () {
+        torob_scraper_handle_cron_dispatch(null, 'deferral');
+    });
+
+    $jobs = get_option('torob_scraper_cron_jobs', []);
     foreach ($jobs as $job) {
         if (empty($job['id'])) continue;
+        $job_id = $job['id'];
 
-        $hook_name = 'torob_scraper_run_job_' . $job['id'];
+        // رویداد کاری (تکرارشونده).
+        add_action('torob_scraper_run_job_' . $job_id, function () use ($job) {
+            torob_scraper_handle_cron_dispatch($job, 'recurring');
+        });
 
-        add_action($hook_name, function () use ($job) {
-            $job_id = $job['id'];
-            $timestamp = current_time('Y-m-d H:i:s');
-            torob_scraper_log_debug_cron("{$timestamp} 🔁 اجرای کرون‌جاب: {$job_id}");
+        // رویداد ادامه.
+        add_action('torob_scraper_job_cont_' . $job_id, function () use ($job) {
+            torob_scraper_handle_cron_dispatch($job, 'continuation');
+        });
 
-            $list_ids = $job['scrap_lists'] ?? [];
-            if (empty($list_ids)) {
-                torob_scraper_log_debug_cron("{$timestamp} ⚠️ لیست‌های خالی در کرون {$job_id}");
-                return;
-            }
-
-            $product_ids = [];
-            foreach ($list_ids as $list_id) {
-                $ids = get_post_meta($list_id, '_torob_scraper_product_ids', true);
-                if (is_array($ids)) $product_ids = array_merge($product_ids, $ids);
-            }
-
-            $product_ids = array_unique(array_map('intval', $product_ids));
-
-            if (empty($product_ids)) {
-                torob_scraper_log_debug_cron("{$timestamp} ❌ هیچ محصولی یافت نشد برای کرون {$job_id}");
-                return;
-            }
-
-            switch ($job['action_type']) {
-                case 'check':
-                    $results = torob_scraper_check_prices_for_ids($product_ids);
-                    torob_scraper_log_debug_cron("{$timestamp} ✅ بررسی قیمت انجام شد ({$job_id}) برای " . count($results) . " محصول");
-                    break;
-
-                case 'apply':
-                    $results = torob_scraper_apply_prices_for_ids($product_ids);
-                    torob_scraper_log_debug_cron("{$timestamp} ✅ اعمال قیمت انجام شد ({$job_id}) برای " . count($results) . " محصول");
-                    break;
-
-                case 'check_apply':
-                    $results_check = torob_scraper_check_prices_for_ids($product_ids);
-                    torob_scraper_log_debug_cron("{$timestamp} ✅ بررسی قیمت انجام شد ({$job_id}) برای " . count($results_check) . " محصول");
-                    sleep(10);
-                    $results_apply = torob_scraper_apply_prices_for_ids($product_ids);
-                    torob_scraper_log_debug_cron("{$timestamp} ✅ اعمال قیمت انجام شد ({$job_id}) برای " . count($results_apply) . " محصول");
-                    break;
-
-                default:
-                    torob_scraper_log_debug_cron("{$timestamp} ❌ عملیات نامعتبر برای کرون {$job_id}");
-                    return;
-            }
-
-            $jobs_all = get_option('torob_scraper_cron_jobs', []);
-            foreach ($jobs_all as &$j) {
-                if ($j['id'] === $job_id) {
-                    $j['last_run'] = current_time('mysql');
-                    break;
-                }
-            }
-            update_option('torob_scraper_cron_jobs', $jobs_all);
-            torob_scraper_log_debug_cron("{$timestamp} 🕓 به‌روزرسانی زمان آخرین اجرا برای {$job_id}");
+        // رویداد تعویق (بازتلاش با منبع deferral — اجرای تازه نمی‌سازد).
+        add_action('torob_scraper_job_defer_' . $job_id, function () use ($job) {
+            torob_scraper_handle_cron_dispatch($job, 'deferral');
         });
     }
 });

@@ -650,6 +650,10 @@ add_action('wp_ajax_torob_scraper_toggle_cron_status', function () {
                 if ($timestamp) {
                     wp_unschedule_event($timestamp, $hook_name, []);
                 }
+                // پاک‌سازی هر تعویق، ادامه، و ترانزیت دسته‌ای (بدون تغییر زمان‌بندی).
+                wp_clear_scheduled_hook('torob_scraper_job_defer_' . $job_id);
+                wp_clear_scheduled_hook('torob_scraper_job_cont_' . $job_id);
+                delete_transient('torob_scraper_batch_' . $job_id);
             }
 
             break;
@@ -770,6 +774,10 @@ add_action('wp_ajax_torob_scraper_delete_cron_job', function () {
             unset($crons_before[$index]);
             update_option('torob_scraper_cron_jobs', array_values($crons_before));
             $found = true;
+            // پاک‌سازی هر تعویق، ادامه، و ترانزیت دسته‌ای.
+            wp_clear_scheduled_hook('torob_scraper_job_defer_' . $cron_id);
+            wp_clear_scheduled_hook('torob_scraper_job_cont_' . $cron_id);
+            delete_transient('torob_scraper_batch_' . $cron_id);
             break;
         }
     }

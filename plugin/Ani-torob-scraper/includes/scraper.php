@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
  * @param string $operation نوع عملیات (CHECK یا APPLY)
  * @return int|false قیمت به تومان یا false در صورت خطا
  */
-function torob_scraper_get_price( $url, $operation = 'CHECK' ) {
+function torob_scraper_get_price( $url, $operation = 'CHECK', $lock_token = null ) {
     $services     = get_option('torob_scraper_crawl_services', []);
     $debug_file   = __DIR__ . '/../admin/torob-scraper-debug.txt';
     $log_file     = __DIR__ . '/../admin/torob-scraper-log.txt';
@@ -62,6 +62,12 @@ function torob_scraper_get_price( $url, $operation = 'CHECK' ) {
         if ( is_wp_error( $response ) ) {
             if ($debug_mode) file_put_contents($debug_file, "❌ خطای wp_remote_get از سرویس {$active_service['name']}: " . $response->get_error_message() . "\n", FILE_APPEND);
             $tested++;
+            if ( $lock_token ) {
+                $lock_token = torob_scraper_renew_exec_lock( $lock_token );
+                if ( ! $lock_token ) {
+                    return false;
+                }
+            }
             continue;
         }
 
@@ -78,6 +84,12 @@ function torob_scraper_get_price( $url, $operation = 'CHECK' ) {
         if ( $code !== 200 || empty($json['price']) || ! is_numeric($json['price']) ) {
             if ($debug_mode) file_put_contents($debug_file, "❌ پاسخ نامعتبر یا بدون قیمت از سرویس {$active_service['name']}\n", FILE_APPEND);
             $tested++;
+            if ( $lock_token ) {
+                $lock_token = torob_scraper_renew_exec_lock( $lock_token );
+                if ( ! $lock_token ) {
+                    return false;
+                }
+            }
             continue;
         }
 
