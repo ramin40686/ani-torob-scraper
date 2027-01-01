@@ -212,7 +212,7 @@ function torob_scraper_apply_prices_for_ids($ids) {
 }
 
 //I add check function hear to test. And ewvery thing is ok
-function torob_scraper_check_prices_for_ids($ids, $lock_token = null) {
+function torob_scraper_check_prices_for_ids($ids, &$lock_token = null, $batch_key = null) {
     $result = [];
     foreach ($ids as $id) {
         $product = wc_get_product($id);
@@ -222,7 +222,7 @@ function torob_scraper_check_prices_for_ids($ids, $lock_token = null) {
             $url = get_post_meta($id, '_torob_scraper_link', true);
             if (!$url) continue;
 
-            $price = torob_scraper_get_price($url, 'CHECK', $lock_token);
+            $price = torob_scraper_get_price($url, 'CHECK', $lock_token, $batch_key);
             if ($price > 0) {
                 update_post_meta($id, '_torob_scraper_cheapest_price', $price);
                 $result[] = ['id' => $id, 'cheapest_price' => $price];

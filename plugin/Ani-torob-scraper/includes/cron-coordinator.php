@@ -46,6 +46,31 @@ if ( ! defined( 'TOROB_SCRAPER_STATE_TTL' ) ) {
 define( 'TOROB_SCRAPER_EXEC_LOCK_OPTION', 'torob_scraper_exec_lock' );
 
 // ---------------------------------------------------------------------------
+// Heartbeat helper
+// ---------------------------------------------------------------------------
+
+/**
+ * Update the heartbeat timestamp in the batch transient.
+ *
+ * Called after a successful lock renewal to keep the transient alive during
+ * long operations (e.g., multi-service failover). Preserves `remaining` and
+ * `action` fields. No-op if $batch_key is null or the transient does not exist.
+ *
+ * @param string|null $batch_key The transient key, or null to skip.
+ * @return void
+ */
+function torob_scraper_update_heartbeat( $batch_key ) {
+    if ( ! $batch_key ) {
+        return;
+    }
+    $state = get_transient( $batch_key );
+    if ( $state && is_array( $state ) ) {
+        $state['heartbeat'] = time();
+        set_transient( $batch_key, $state, TOROB_SCRAPER_STATE_TTL );
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Atomic execution lock (design §4.2)
 // ---------------------------------------------------------------------------
 
@@ -271,10 +296,11 @@ function torob_scraper_full_id_set( $source ) {
  *
  * @param string      $action The action type ('check', 'apply', 'check_apply').
  * @param int[]       $batch  The batch of product IDs.
- * @param string|null $token  The execution lock token (renewed per product).
+ * @param string|null $token  The execution lock token (by reference; renewed per product).
+ * @param string|null $batch_key The transient key for state refresh (optional).
  * @return string|null The (possibly renewed) token, or null if the lock was lost.
  */
-function torob_scraper_run_action( $action, $batch, $token = null ) {
+function torob_scraper_run_action( $action, $batch, &$token = null, $batch_key = null ) {
     if ( empty( $batch ) ) {
         return $token;
     }
@@ -284,13 +310,18 @@ function torob_scraper_run_action( $action, $batch, $token = null ) {
 
         switch ( $action ) {
             case 'check':
-                torob_scraper_check_prices_for_ids( $single, $token );
+                torob_scraper_check_prices_for_ids( $single, $token, $batch_key );
                 break;
             case 'apply':
                 torob_scraper_apply_prices_for_ids( $single );
                 break;
             case 'check_apply':
-                torob_scraper_check_prices_for_ids( $single, $token );
+                torob_scraper_check_prices_for_ids( $single, $token, $batch_key );
+                if ( ! $token ) {
+                    // Lock lost during check — do NOT apply, stop the batch.
+                    torob_scraper_log_debug_cron( date( 'Y-m-d H:i:s' ) . " ⚠️ قفل حین Check از دست رفته؛ Apply لغو شد" );
+                    return null;
+                }
                 torob_scraper_apply_prices_for_ids( $single );
                 break;
             default:
@@ -299,15 +330,20 @@ function torob_scraper_run_action( $action, $batch, $token = null ) {
         }
 
         // Renew the lock after each product to keep it valid during the batch.
-        if ( $token ) {
-            $new_token = torob_scraper_renew_exec_lock( $token );
-            if ( ! $new_token ) {
-                // The lock was stolen (expired and taken over). Stop the batch
-                // to avoid concurrent execution.
-                torob_scraper_log_debug_cron( date( 'Y-m-d H:i:s' ) . " ⚠️ قفل از دست رفته؛ توقف Batch" );
-                return null;
-            }
-            $token = $new_token;
+        if ( ! $token ) {
+            // Lock was lost during the operation (e.g., check). Stop the batch.
+            torob_scraper_log_debug_cron( date( 'Y-m-d H:i:s' ) . " ⚠️ قفل از دست رفته؛ توقف Batch" );
+            return null;
+        }
+        $token = torob_scraper_renew_exec_lock( $token );
+        if ( ! $token ) {
+            torob_scraper_log_debug_cron( date( 'Y-m-d H:i:s' ) . " ⚠️ قفل از دست رفته؛ توقف Batch" );
+            return null;
+        }
+
+        // Update heartbeat only after confirmed lock renewal (new valid token).
+        if ( $batch_key ) {
+            torob_scraper_update_heartbeat( $batch_key );
         }
     }
 
@@ -342,10 +378,10 @@ function torob_scraper_run_action( $action, $batch, $token = null ) {
  * @param string       $cont_hook        The dedicated continuation hook.
  * @param string       $source           'recurring' | 'continuation' | 'deferral'.
  * @param callable|null $mark_last_run_cb Callback to mark last run when done.
- * @param string|null  $token            The execution lock token (renewed per product).
+ * @param string|null  $token            The execution lock token (by reference; renewed per product).
  * @return string|null The (possibly renewed) token, or null if the lock was lost.
  */
-function torob_scraper_run_batch( $ids, $action, $batch_key, $cont_hook, $source, $mark_last_run_cb = null, $token = null ) {
+function torob_scraper_run_batch( $ids, $action, $batch_key, $cont_hook, $source, $mark_last_run_cb = null, &$token = null ) {
     $cont_args = array();
 
     // Empty set completes immediately.
@@ -363,7 +399,7 @@ function torob_scraper_run_batch( $ids, $action, $batch_key, $cont_hook, $source
 
     // Run the batch (check-before-apply preserved for check_apply).
     // The lock is renewed after each product (Correction B).
-    $token = torob_scraper_run_action( $action, $batch, $token );
+    torob_scraper_run_action( $action, $batch, $token, $batch_key );
 
     // If the lock was lost, stop the batch and don't schedule a continuation.
     // The transient still holds `remaining`, so the next dispatch resumes.
@@ -377,6 +413,7 @@ function torob_scraper_run_batch( $ids, $action, $batch_key, $cont_hook, $source
             'remaining' => $remaining,
             'action'    => $action,
             'started'   => time(),
+            'heartbeat' => time(),
         ), TOROB_SCRAPER_STATE_TTL );
 
         if ( ! wp_next_scheduled( $cont_hook, $cont_args ) ) {
@@ -463,7 +500,7 @@ function torob_scraper_handle_cron_dispatch( $job, $source ) {
     $cont_args       = array();
     $state           = get_transient( $batch_key );
     $has_valid_state = ( $state && is_array( $state ) && ! empty( $state['started'] )
-        && ( time() - (int) $state['started'] ) < TOROB_SCRAPER_STATE_TTL );
+        && ( time() - (int) ( $state['heartbeat'] ?? $state['started'] ) ) < TOROB_SCRAPER_STATE_TTL );
 
     // Step 1: acquire the shared execution lock.
     $token = torob_scraper_acquire_exec_lock( TOROB_SCRAPER_LOCK_TTL );
@@ -506,7 +543,7 @@ function torob_scraper_handle_cron_dispatch( $job, $source ) {
     // Re-inspect the transient (in case it changed while waiting for the lock).
     $state           = get_transient( $batch_key );
     $has_valid_state = ( $state && is_array( $state ) && ! empty( $state['started'] )
-        && ( time() - (int) $state['started'] ) < TOROB_SCRAPER_STATE_TTL );
+        && ( time() - (int) ( $state['heartbeat'] ?? $state['started'] ) ) < TOROB_SCRAPER_STATE_TTL );
 
     if ( $has_valid_state ) {
         // A run is in progress. The transient alone does NOT prove a continuation
@@ -560,7 +597,7 @@ function torob_scraper_handle_cron_dispatch( $job, $source ) {
 
     // Run one bounded batch and schedule the continuation.
     // The lock is renewed after each product (Correction B).
-    $token = torob_scraper_run_batch( $ids, $action, $batch_key, $cont_hook, $source, $mark_last_run_cb, $token );
+    torob_scraper_run_batch( $ids, $action, $batch_key, $cont_hook, $source, $mark_last_run_cb, $token );
 
     // Release the lock (after one batch, before the continuation).
     // Only release if we still own the lock (the token may have been lost).

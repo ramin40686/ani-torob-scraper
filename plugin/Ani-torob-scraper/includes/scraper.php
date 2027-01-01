@@ -10,9 +10,11 @@ if ( ! defined( 'ABSPATH' ) ) exit;
  *
  * @param string $url لینک محصول در سایت ترب
  * @param string $operation نوع عملیات (CHECK یا APPLY)
+ * @param string|null $lock_token Token قفل اجرا (by reference; updated on renewal)
+ * @param string|null $batch_key Transient key for heartbeat updates during failover
  * @return int|false قیمت به تومان یا false در صورت خطا
  */
-function torob_scraper_get_price( $url, $operation = 'CHECK', $lock_token = null ) {
+function torob_scraper_get_price( $url, $operation = 'CHECK', &$lock_token = null, $batch_key = null ) {
     $services     = get_option('torob_scraper_crawl_services', []);
     $debug_file   = __DIR__ . '/../admin/torob-scraper-debug.txt';
     $log_file     = __DIR__ . '/../admin/torob-scraper-log.txt';
@@ -67,6 +69,7 @@ function torob_scraper_get_price( $url, $operation = 'CHECK', $lock_token = null
                 if ( ! $lock_token ) {
                     return false;
                 }
+                torob_scraper_update_heartbeat( $batch_key );
             }
             continue;
         }
@@ -89,6 +92,7 @@ function torob_scraper_get_price( $url, $operation = 'CHECK', $lock_token = null
                 if ( ! $lock_token ) {
                     return false;
                 }
+                torob_scraper_update_heartbeat( $batch_key );
             }
             continue;
         }
